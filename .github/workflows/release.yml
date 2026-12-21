@@ -71,7 +71,12 @@ jobs:
         run: cargo build --release --locked --target ${{ matrix.target }}
 
       - name: Package
+        if: runner.os != 'Linux'
         run: cargo packager --release --target ${{ matrix.target }} --formats ${{ matrix.formats }}
+
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
+        run: bash scripts/package-linux.sh --target ${{ matrix.target }}
 
       - name: Upload to the draft release
         shell: bash

@@ -18,5 +18,5 @@ if ! cargo packager --version >/dev/null 2>&1; then
 fi
 
 cargo build --release
-cargo packager --release --formats deb,appimage "$@"
+bash scripts/package-linux.sh "$@"
 echo "Bundles are in target/release/bundle/."
