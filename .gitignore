@@ -1,0 +1,43 @@
+# Rust / Cargo
+/target/
+/target-native/
+/dist/
+**/*.rs.bk
+
+# Markdown: only the public project documents are tracked. Design notes,
+# measurements, test plans and other working docs stay local.
+*.md
+!/README.md
+!/CONTRIBUTING.md
+!/CODE_OF_CONDUCT.md
+!/SECURITY.md
+!/CHANGELOG.md
+!/THIRD_PARTY_NOTICES.md
+!/extension/README.md
+!/.github/**/*.md
+# Vendored crates keep their own READMEs and licences.
+!/vendor/**/*.md
+# Machine-readable companion of the local MECHANICS.md.
+/mechanics.json
+
+# Local environment, editor and agent state
+.cargo/
+.vscode/
+.idea/
+.claude/
+.impeccable/
+*.swp
+
+# Local screenshots and test captures
+/shots/
+/capture/
+/checks/
+scratch/
+*.log
+
+# Local secrets and machine-specific files
+.env
+.env.*
+*.pem
+*.key
+settings.local.json

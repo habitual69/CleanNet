@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CleanNet Shield</title>
+<style>
+  :root {
+    --bg: #0c0f0d;
+    --card: #131915;
+    --line: #212c25;
+    --text: #edf4ef;
+    --muted: #8b9890;
+    --accent: #22e48a;
+    --danger: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  .desktop-line {
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.35;
+  }
+  .desktop-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: var(--muted);
+  }
+  .desktop-line.on .desktop-dot { background: var(--accent); }
+  .desktop-line.on { color: var(--text); }
+  .desktop-line.warn .desktop-dot { background: var(--danger); }
+  body {
+    width: 324px;
+    margin: 0;
+    padding: 16px;
+    background: var(--bg);
+    color: var(--text);
+    font: 13px "Segoe UI", system-ui, sans-serif;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: -0.01em;
+  }
+  .brand svg { width: 20px; height: 20px; flex-shrink: 0; }
+  .pill {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(34, 228, 138, 0.14);
+    color: var(--accent);
+    border: 1px solid rgba(34, 228, 138, 0.35);
+  }
+  body.is-off .pill {
+    background: rgba(239, 68, 68, 0.14);
+    color: #fca5a5;
+    border-color: rgba(239, 68, 68, 0.35);
+  }
+  .hero {
+    margin-top: 12px;
+    padding: 16px 14px 14px;
+    background: radial-gradient(circle at 50% 24%, rgba(34, 228, 138, 0.12), transparent 68%), var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    text-align: center;
+  }
+  body.is-off .hero {
+    background: radial-gradient(circle at 50% 24%, rgba(239, 68, 68, 0.12), transparent 68%), var(--card);
+  }
+  .power-btn {
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    border: 2px solid rgba(34, 228, 138, 0.55);
+    background: linear-gradient(180deg, rgba(34, 228, 138, 0.22), rgba(34, 228, 138, 0.08));
+    color: var(--accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 0 0 6px rgba(34, 228, 138, 0.08), 0 8px 20px rgba(0, 0, 0, 0.35);
+    transition: transform 0.14s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+  }
+  .power-btn:hover { transform: scale(1.03); }
+  .power-btn:active { transform: scale(0.97); }
+  .power-btn svg { width: 32px; height: 32px; }
+  body.is-off .power-btn {
+    border-color: rgba(239, 68, 68, 0.55);
+    background: linear-gradient(180deg, rgba(239, 68, 68, 0.22), rgba(239, 68, 68, 0.08));
+    color: #f87171;
+    box-shadow: 0 0 0 6px rgba(239, 68, 68, 0.08), 0 8px 20px rgba(0, 0, 0, 0.35);
+  }
+  .power-title {
+    margin-top: 10px;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .site-line {
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .site-actions {
+    margin-top: 11px;
+    display: flex;
+    gap: 8px;
+  }
+  .action-btn {
+    flex: 1;
+    background: #19221c;
+    color: var(--text);
+    border: 1px solid #28362d;
+    border-radius: 8px;
+    padding: 7px 10px;
+    font: 12px "Segoe UI", system-ui, sans-serif;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .action-btn:hover:not(:disabled) { border-color: var(--accent); background: #1e2a22; }
+  .action-btn:disabled { opacity: 0.45; cursor: default; }
+  .card {
+    margin-top: 10px;
+    padding: 12px 14px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+  }
+  .stats-head {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .stat-box {
+    background: #0f1411;
+    border: 1px solid #1c2620;
+    border-radius: 10px;
+    padding: 8px 10px;
+  }
+  .stat-num {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+  }
+  body.is-off .stat-num { color: #f87171; }
+  .stat-lbl {
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .graph-wrap {
+    background: #0f1411;
+    border: 1px solid #1c2620;
+    border-radius: 10px;
+    padding: 8px 10px 6px;
+  }
+  .graph-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .graph-svg { width: 100%; height: 48px; display: block; }
+  .toggles { transition: opacity 0.2s ease; }
+  body.is-off .toggles { opacity: 0.6; }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 0;
+  }
+  .row + .row { border-top: 1px solid #1b241e; }
+  .row-text b {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .row-text span {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .toggle {
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    width: 38px;
+    height: 22px;
+    flex-shrink: 0;
+    border-radius: 999px;
+    background: #2b3630;
+    border: 1px solid #38463e;
+    cursor: pointer;
+    transition: background 0.18s ease, border-color 0.18s ease;
+    margin: 0;
+  }
+  .toggle::before {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #e6efe9;
+    transition: transform 0.18s ease;
+  }
+  .toggle:checked {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .toggle:checked::before {
+    transform: translateX(16px);
+    background: #082014;
+  }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M12 2.5l8 2.6v5.8c0 5.3-4.1 9.5-8 11-3.9-1.5-8-5.7-8-11V5.1l8-2.6z" fill="#22e48a"/>
+        <path d="M8.5 12.2l2.4 2.4 4.8-5.1" stroke="#082014" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>CleanNet Shield</span>
+    </div>
+    <span id="statusPill" class="pill">Active</span>
+  </div>
+
+  <div class="hero">
+    <button id="powerBtn" class="power-btn" type="button" title="Turn CleanNet Shield on or off" aria-label="Toggle CleanNet Shield">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <path d="M12 3.5v8.5"/>
+        <path d="M6.8 6.4a8 8 0 1 0 10.4 0"/>
+      </svg>
+    </button>
+    <div id="powerTitle" class="power-title">Protection is active</div>
+    <div class="site-line"><span id="siteHost">This page</span> · <span id="pauseState">active</span></div>
+    <div class="site-actions">
+      <button id="pauseSite" class="action-btn" type="button" disabled>Pause on site</button>
+      <button id="pickElement" class="action-btn" type="button" disabled>Block element…</button>
+    </div>
+  </div>
+
+  <div id="desktopLine" class="desktop-line" title="CleanNet desktop app">
+    <span class="desktop-dot"></span><span id="desktopText">Looking for the CleanNet app…</span>
+  </div>
+
+  <div class="card">
+    <div class="stats-head">
+      <div class="stat-box">
+        <div id="blockedCount" class="stat-num">—</div>
+        <div id="blockedSub" class="stat-lbl">Blocked on this page</div>
+      </div>
+      <div class="stat-box">
+        <div id="totalBlocked" class="stat-num">0</div>
+        <div class="stat-lbl">Total blocked</div>
+      </div>
+    </div>
+    <div class="graph-wrap">
+      <div class="graph-top"><span>Blocking activity</span><span id="graphPeak">peak 0</span></div>
+      <svg id="statsGraph" class="graph-svg" viewBox="0 0 260 48" preserveAspectRatio="none" aria-hidden="true"></svg>
+    </div>
+  </div>
+
+  <div class="card toggles">
+    <div class="row">
+      <div class="row-text"><b>YouTube video ads</b><span>Skip &amp; strip player ads</span></div>
+      <input id="blockYoutube" class="toggle" type="checkbox" checked>
+    </div>
+    <div class="row">
+      <div class="row-text"><b>SponsorBlock</b><span>Skip sponsor segments</span></div>
+      <input id="sponsorblock" class="toggle" type="checkbox" checked>
+    </div>
+    <div class="row">
+      <div class="row-text"><b>Network ads</b><span>Block ad &amp; tracker domains</span></div>
+      <input id="blockNetwork" class="toggle" type="checkbox" checked>
+    </div>
+    <div class="row">
+      <div class="row-text"><b>Shield button on pages</b><span>Site menu in the page corner</span></div>
+      <input id="showAssistant" class="toggle" type="checkbox" checked>
+    </div>
+    <div class="row">
+      <div class="row-text"><b>EXE downloads</b><span>Block .exe / .msi over HTTPS</span></div>
+      <input id="blockExe" class="toggle" type="checkbox" checked>
+    </div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

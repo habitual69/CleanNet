@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="robots" content="noindex">
+<title>{{TITLE}}</title>
+<style>
+  /* CleanNet's block page, served in place of a blocked document.
+     Placeholders filled by blocker.rs: HOST, TITLE, LEAD, REASON, HELP, TONE.
+     Colours follow the app (src/ui/theme.rs). Self-contained: no network
+     fonts or images; the only script fills in the time and runs "Go back". */
+  :root {
+    --bg: #0f1619; --bar: #121b1f; --s2: #172126; --line: #1e2a2f; --line2: #29373d;
+    --text: #e8efed; --text2: #a8b7b4; --text3: #7f908c;
+    --accent: #3ddc97; --on-accent: #06231a;
+    --tone: var(--accent);
+  }
+  .danger { --tone: #ff6b6b; }
+  .parental { --tone: #f5b546; }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #ffffff; --bar: #f6f8f7; --s2: #f4f7f6; --line: #e3e9e7; --line2: #d3ddd9;
+      --text: #11201b; --text2: #45574f; --text3: #5f716b;
+      --accent: #167a50; --on-accent: #ffffff;
+     
+    }
+    .danger { --tone: #c62f2f; }
+    .parental { --tone: #a86400; }
+  }
+  * { box-sizing: border-box; }
+  html { height: 100%; }
+  body {
+    min-height: 100%; margin: 0; display: flex; flex-direction: column;
+    font: 15px/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: var(--text); background: var(--bg);
+    -webkit-font-smoothing: antialiased;
+  }
+  .bar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 14px clamp(20px, 5vw, 48px);
+    background: var(--bar); border-bottom: 1px solid var(--line);
+    font-weight: 600; font-size: 14px; letter-spacing: .01em;
+  }
+  .bar svg { width: 18px; height: 21px; }
+  .bar span { color: var(--text3); font-weight: 400; margin-left: auto; font-size: 13px; }
+  main {
+    flex: 1; width: 100%; max-width: 680px; margin: 0 auto;
+    padding: clamp(40px, 11vh, 120px) clamp(20px, 5vw, 32px) 48px;
+  }
+  .icon { display: block; width: 52px; height: 52px; margin: 0 0 24px -3px; color: var(--tone); }
+  h1 {
+    font-size: clamp(26px, 4vw, 34px); line-height: 1.2; font-weight: 650;
+    letter-spacing: -.015em; margin: 0 0 14px; text-wrap: balance;
+  }
+  .lead { color: var(--text2); font-size: 16px; margin: 0; max-width: 58ch; }
+  .lead b { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+  dl {
+    display: grid; grid-template-columns: max-content 1fr; gap: 0;
+    margin: 32px 0 0; border-top: 1px solid var(--line);
+  }
+  dt, dd { margin: 0; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  dt { color: var(--text3); padding-right: 32px; }
+  dd { color: var(--text); overflow-wrap: anywhere; }
+  dd code { font: 500 13.5px/1.4 "Cascadia Mono", Consolas, ui-monospace, monospace; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 32px; }
+  button {
+    font: inherit; font-weight: 600; font-size: 14px; cursor: pointer;
+    padding: 10px 24px; border-radius: 8px; border: 0;
+    background: var(--accent); color: var(--on-accent);
+  }
+  button:hover { filter: brightness(1.08); }
+  button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  details { margin-top: 28px; }
+  summary {
+    display: inline-flex; align-items: center; gap: 6px; cursor: pointer; list-style: none;
+    color: var(--text2); font-size: 14px; font-weight: 600; border-radius: 4px;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::after {
+    content: ""; width: 7px; height: 7px; margin-left: 2px; margin-top: -3px;
+    border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(45deg);
+    transition: transform .15s ease;
+  }
+  details[open] summary::after { transform: rotate(-135deg); margin-top: 3px; }
+  summary:hover { color: var(--text); }
+  .help { margin-top: 14px; padding: 16px 20px; background: var(--s2); border-radius: 10px; color: var(--text2); font-size: 14px; }
+  .help p { margin: 0 0 8px; }
+  .help ul { margin: 0; padding-left: 20px; }
+  .help li { margin: 4px 0; }
+  .help b { color: var(--text); font-weight: 600; }
+  footer {
+    padding: 18px clamp(20px, 5vw, 48px); border-top: 1px solid var(--line);
+    color: var(--text3); font-size: 12.5px;
+  }
+  @media (max-width: 480px) {
+    dl { grid-template-columns: 1fr; }
+    dt { padding-bottom: 0; border-bottom: 0; }
+  }
+</style>
+</head>
+<body class="{{TONE}}">
+<header class="bar">
+  <svg viewBox="0 0 26 30" aria-hidden="true"><path d="M13 1.5c4.4 1.9 8.2 2.4 11.2 3v9.2c0 6.1-4.6 10.1-11.2 12.4C6.4 23.8 1.8 19.8 1.8 13.7V4.5c3-.6 6.8-1.1 11.2-3z" fill="var(--accent)"/><path d="m8.6 14.6 3 3 5.8-6.2" fill="none" stroke="var(--on-accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  CleanNet
+  <span>Web protection</span>
+</header>
+<main>
+  <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>
+  <h1>{{TITLE}}</h1>
+  <p class="lead">{{LEAD}}</p>
+  <dl>
+    <dt>Address</dt><dd><code>{{HOST}}</code></dd>
+    <dt>Reason</dt><dd>{{REASON}}</dd>
+    <dt>Time</dt><dd id="when">Just now</dd>
+  </dl>
+  <div class="actions">
+    <button type="button" onclick="history.length > 1 ? history.back() : window.close()">Go back</button>
+  </div>
+  <details>
+    <summary>What can I do?</summary>
+    <div class="help">{{HELP}}</div>
+  </details>
+</main>
+<footer>Blocked on this device by CleanNet. Nothing about this visit was sent anywhere.</footer>
+<script>
+  document.getElementById("when").textContent =
+    new Date().toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+</script>
+</body>
+</html>

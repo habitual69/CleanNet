@@ -1,0 +1,24 @@
+{
+  "brand": "CleanNet",
+  "note": "Third-party userscripts are not bundled or rebranded. The desktop app downloads a script from its publisher on demand and stores it under %LOCALAPPDATA%\\CleanNet\\userscripts. Script names, code and licenses remain those of their authors.",
+  "scripts": [
+    {
+      "id": "assistant",
+      "name": "AdGuard Assistant",
+      "version": "4.4.18",
+      "source": "https://userscripts.adtidy.org/release/assistant/4.3/assistant.user.js"
+    },
+    {
+      "id": "extra",
+      "name": "AdGuard Extra",
+      "version": "1.1.41",
+      "source": "https://userscripts.adtidy.org/release/adguard-extra/1.0/adguard-extra.user.js"
+    },
+    {
+      "id": "popup",
+      "name": "AdGuard Popup Blocker",
+      "version": "2.5.117",
+      "source": "https://userscripts.adtidy.org/release/popup-blocker/2.5/popupblocker.user.js"
+    }
+  ]
+}

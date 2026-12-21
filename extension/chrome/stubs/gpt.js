@@ -1,0 +1,12 @@
+(function(){'use strict';
+var noop=function(){},self=function(){return this};
+var slot={addService:self,clearCategoryExclusions:self,clearTargeting:self,defineSizeMapping:self,get:function(){return null},getAdUnitPath:function(){return ''},getAttributeKeys:function(){return []},getCategoryExclusions:function(){return []},getDomId:function(){return ''},getResponseInformation:function(){return null},getSlotElementId:function(){return ''},getSlotId:function(){return this},getTargeting:function(){return []},getTargetingKeys:function(){return []},set:self,setCategoryExclusion:self,setClickUrl:self,setCollapseEmptyDiv:self,setConfig:self,setTargeting:self,updateTargetingFromMap:self};
+var pubads={addEventListener:self,removeEventListener:self,clear:noop,clearCategoryExclusions:self,clearTagForChildDirectedTreatment:self,clearTargeting:self,collapseEmptyDivs:noop,defineOutOfPagePassback:function(){return slot},definePassback:function(){return slot},disableInitialLoad:noop,display:noop,enableAsyncRendering:noop,enableLazyLoad:noop,enableSingleRequest:noop,enableSyncRendering:noop,enableVideoAds:noop,get:function(){return null},getAttributeKeys:function(){return []},getTargeting:function(){return []},getTargetingKeys:function(){return []},getSlots:function(){return []},isInitialLoadDisabled:function(){return true},refresh:noop,set:self,setCategoryExclusion:self,setCentering:noop,setCookieOptions:self,setForceSafeFrame:self,setLocation:self,setPrivacySettings:self,setPublisherProvidedId:self,setRequestNonPersonalizedAds:self,setSafeFrameConfig:self,setTagForChildDirectedTreatment:self,setTargeting:self,setVideoContent:self,updateCorrelator:noop};
+var companion={addEventListener:self,removeEventListener:self,enableSyncLoading:noop,setRefreshUnfilledSlots:noop};
+var content={addEventListener:self,removeEventListener:self,setContent:noop};
+var gt=window.googletag||{};var cmd=gt.cmd||[];
+gt.apiReady=true;gt.pubadsReady=true;gt.cmd=[];gt.cmd.push=function(f){try{f()}catch(e){}return 1};
+gt.companionAds=function(){return companion};gt.content=function(){return content};gt.defineOutOfPageSlot=function(){return slot};gt.defineSlot=function(){return slot};gt.destroySlots=noop;gt.disablePublisherConsole=noop;gt.display=noop;gt.enableServices=noop;gt.getVersion=function(){return ''};gt.pubads=function(){return pubads};gt.setAdIframeTitle=noop;gt.setConfig=noop;gt.sizeMapping=function(){return {addSize:self,build:function(){return null}}};
+window.googletag=gt;
+while(cmd.length){try{cmd.shift()()}catch(e){}}
+})();

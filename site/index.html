@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CleanNet: block ads and trackers on your own computer</title>
+<meta name="description" content="CleanNet blocks ads, trackers and malicious sites in every browser and app, on Windows, macOS and Linux. Free, open source, and nothing you browse leaves your computer.">
+<meta name="theme-color" content="#0b1d1a">
+<meta property="og:title" content="CleanNet">
+<meta property="og:description" content="Ad, tracker and malware blocking that runs on your own computer. Free and open source.">
+<meta property="og:image" content="assets/img/home.webp">
+<link rel="icon" type="image/png" href="assets/img/icon-64.png">
+<link rel="preload" href="assets/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("assets/fonts/bricolage-grotesque-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("assets/fonts/bricolage-grotesque-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  /* The app's dark palette (src/ui/theme.rs). */
+  --pine: #0b1d1a;
+  --pine-line: #17302b;
+  --bg: #0f1619;
+  --s1: #141d21;
+  --s2: #1a252a;
+  --s3: #223035;
+  --line: #1e2a2f;
+  --line2: #29373d;
+  --text: #e8efed;
+  --text2: #a8b7b4;
+  --text3: #8a9b97;
+  --mint: #3ddc97;
+  --mint-ink: #05130b;
+  --mint-soft: rgba(61, 220, 151, .13);
+  --mint-line: rgba(61, 220, 151, .38);
+  --coral: #f2705e;
+  --display: "Bricolage Grotesque", "Segoe UI Variable Display", system-ui, sans-serif;
+  --body: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+  --radius: 12px;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+  color-scheme: dark;
+  accent-color: var(--mint);
+  scrollbar-color: var(--line2) var(--bg);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 1rem/1.6 var(--body);
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: var(--mint); color: var(--mint-ink); }
+img { display: block; max-width: 100%; height: auto; }
+a { color: var(--mint); text-underline-offset: .2em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; border-radius: 6px; }
+h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.08; margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.wrap { width: min(1180px, 100% - 48px); margin-inline: auto; }
+.skip { position: absolute; left: -9999px; }
+.skip:focus { left: 16px; top: 16px; z-index: 10; background: var(--mint); color: var(--mint-ink); padding: 8px 14px; border-radius: 8px; }
+
+/* Buttons, in the app's Primary / Secondary kinds. */
+.btn {
+  display: inline-flex; align-items: center; gap: 10px;
+  min-height: 44px; padding: 0 18px;
+  border-radius: 10px; border: 1px solid transparent;
+  font: 600 .95rem/1 var(--body); text-decoration: none; white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .2s var(--ease), border-color .2s var(--ease), transform .2s var(--ease);
+}
+.btn:active { transform: scale(.97); }
+.btn svg { width: 18px; height: 18px; flex: none; }
+.btn-primary { background: var(--mint); color: var(--mint-ink); }
+.btn-primary:hover { background: #5ae6aa; text-decoration: none; }
+.btn-secondary { background: var(--s2); border-color: var(--line2); color: var(--text); }
+.btn-secondary:hover { background: var(--s3); text-decoration: none; }
+.btn-lg { min-height: 54px; padding: 0 24px; font-size: 1.05rem; border-radius: 12px; }
+
+/* Header on the pine field. */
+.top { background: var(--pine); border-bottom: 1px solid var(--pine-line); }
+.top .wrap { display: flex; align-items: center; gap: 28px; height: 64px; }
+.brand { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font: 700 1.15rem/1 var(--display); }
+.brand img { width: 28px; height: 28px; }
+.top nav { display: flex; gap: 22px; margin-left: auto; }
+.top nav a { color: var(--text2); text-decoration: none; font-size: .93rem; }
+.top nav a:hover { color: var(--text); }
+
+/* First viewport. */
+.hero { background: var(--pine); position: relative; overflow: hidden; }
+.hero .wrap {
+  display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 56px; align-items: center;
+  padding-block: 72px 48px;
+}
+.hero h1 { font-size: clamp(2.5rem, 4.6vw, 4.1rem); letter-spacing: -.03em; }
+.hero h1 em { font-style: normal; color: var(--mint); }
+.hero .lede { margin-top: 22px; max-width: 34em; color: var(--text2); font-size: 1.12rem; line-height: 1.55; }
+.cta { margin-top: 34px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.cta .meta { color: var(--text3); font-size: .88rem; font-variant-numeric: tabular-nums; }
+.cta .meta a { color: var(--text2); }
+.cta .alt { font-size: .93rem; color: var(--text2); }
+.window {
+  border-radius: 14px; overflow: hidden;
+  border: 1px solid var(--pine-line);
+  box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .65), 0 8px 18px rgba(0, 0, 0, .3);
+  background: var(--bg);
+}
+.band { margin: 0; pointer-events: none; }
+.band canvas { width: 100%; height: 88px; display: block; }
+.band figcaption {
+  width: min(1180px, 100% - 48px); margin-inline: auto;
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px;
+  padding-bottom: 12px;
+  font-size: .78rem; color: var(--text3);
+}
+.legend { display: inline-flex; gap: 14px; margin-right: 12px; }
+.legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
+
+/* Sections. */
+section { padding-block: 104px; }
+section + section { border-top: 1px solid var(--line); }
+.head { max-width: 46rem; margin-bottom: 40px; }
+.head h2 { font-size: clamp(2rem, 3.2vw, 2.75rem); letter-spacing: -.025em; }
+.head p { margin-top: 14px; color: var(--text2); font-size: 1.06rem; }
+
+/* Download manifest: rows like the app's module list. */
+.manifest {
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--s1); overflow: hidden;
+}
+.row {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto;
+  gap: 18px; align-items: center;
+  padding: 18px 22px;
+}
+.row + .row { border-top: 1px solid var(--line); }
+.row.is-you { background: var(--mint-soft); }
+.os { width: 44px; height: 44px; border-radius: 10px; background: var(--s2); display: grid; place-items: center; color: var(--text); }
+.os svg { width: 22px; height: 22px; }
+.row h3 { font: 600 1.02rem/1.3 var(--body); }
+.row h3 .you {
+  margin-left: 8px; padding: 2px 8px; border-radius: 99px;
+  background: var(--mint-soft); border: 1px solid var(--mint-line);
+  color: var(--mint); font-size: .75rem; font-weight: 600; vertical-align: 2px;
+}
+.row .sub { color: var(--text2); font-size: .9rem; margin-top: 2px; }
+.row .facts { color: var(--text3); font-size: .85rem; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hash { font-family: var(--mono); font-size: .78rem; color: var(--text3); background: none; border: 0; padding: 0; cursor: copy; }
+.hash:hover { color: var(--text2); }
+.notes {
+  margin-top: 22px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 40px;
+  color: var(--text2); font-size: .92rem;
+}
+.notes p { display: flex; gap: 10px; }
+.notes svg { width: 18px; height: 18px; flex: none; color: var(--text3); margin-top: 3px; }
+
+/* Extension. */
+.ext { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+.browser {
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--s1);
+  padding: 26px;
+}
+.browser header { display: flex; align-items: center; gap: 14px; }
+.browser header .os { background: var(--s2); }
+.browser h3 { font: 600 1.1rem/1.3 var(--body); }
+.browser header .sub { color: var(--text3); font-size: .85rem; }
+.browser header .btn { margin-left: auto; }
+.browser ol { margin: 22px 0 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 12px; }
+.browser li { counter-increment: step; display: grid; grid-template-columns: 26px 1fr; gap: 10px; color: var(--text2); font-size: .93rem; }
+.browser li::before {
+  content: counter(step);
+  width: 24px; height: 24px; border-radius: 50%;
+  background: var(--s2); border: 1px solid var(--line2);
+  display: grid; place-items: center;
+  font-size: .75rem; font-weight: 600; color: var(--text);
+}
+code { font-family: var(--mono); font-size: .86em; background: var(--s2); padding: 1px 6px; border-radius: 5px; color: var(--text); }
+.ext-note { margin-top: 18px; color: var(--text3); font-size: .9rem; }
+
+/* What it does: module rows that switch the screenshot. */
+.tour { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 48px; align-items: start; }
+.modules { border: 1px solid var(--line); border-radius: var(--radius); background: var(--s1); overflow: hidden; }
+.module {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px;
+  width: 100%; text-align: left; padding: 18px 20px;
+  background: none; border: 0; color: inherit; font: inherit; cursor: pointer;
+  transition: background-color .25s var(--ease);
+}
+.module + .module { border-top: 1px solid var(--line); }
+.module:hover { background: var(--s2); }
+.module[aria-selected="true"] { background: var(--mint-soft); }
+.module strong { font-weight: 600; font-size: 1rem; }
+.module .on { color: var(--mint); font-size: .85rem; font-weight: 600; }
+.module .on.optional { color: var(--text2); }
+.module .on.off { color: var(--text3); }
+.module span:last-child { grid-column: 1 / -1; color: var(--text2); font-size: .9rem; line-height: 1.5; }
+.stage { position: sticky; top: 24px; }
+.stage .window { position: relative; aspect-ratio: 1145 / 844; }
+.stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .45s var(--ease); }
+.stage img.shown { opacity: 1; }
+.stage figcaption { margin-top: 12px; color: var(--text3); font-size: .85rem; }
+
+/* Privacy on the pine field. */
+.trust { background: var(--pine); border-top: 1px solid var(--pine-line); }
+.trust .wrap { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 56px; align-items: start; }
+.trust h2 { font-size: clamp(2rem, 3.2vw, 2.75rem); letter-spacing: -.025em; }
+.trust dl { margin: 0; display: grid; gap: 22px; }
+.trust dt { font-weight: 600; }
+.trust dd { margin: 4px 0 0; color: var(--text2); }
+.trust .btn { margin-top: 28px; }
+
+footer { border-top: 1px solid var(--line); padding-block: 36px 48px; color: var(--text3); font-size: .88rem; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: baseline; }
+footer a { color: var(--text2); }
+footer .small { flex-basis: 100%; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 24px; translate: -50% 16px;
+  background: var(--s3); color: var(--text); border: 1px solid var(--line2);
+  padding: 10px 16px; border-radius: 10px; font-size: .9rem;
+  opacity: 0; pointer-events: none;
+  transition: opacity .25s var(--ease), translate .35s var(--ease);
+}
+.toast.show { opacity: 1; translate: -50% 0; }
+
+@media (max-width: 960px) {
+  .hero .wrap, .tour, .trust .wrap { grid-template-columns: 1fr; gap: 40px; }
+  .hero .wrap { padding-block: 48px 40px; }
+  .ext { grid-template-columns: 1fr; }
+  .stage { position: static; }
+  .notes { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .wrap, .band figcaption { width: min(1180px, 100% - 32px); }
+  .top nav a:not(.gh) { display: none; }
+  section { padding-block: 72px; }
+  .row { grid-template-columns: 40px minmax(0, 1fr); padding: 16px; gap: 6px 14px; }
+  .os { width: 40px; height: 40px; }
+  .row .facts { grid-column: 2; text-align: left; }
+  .row .btn { grid-column: 2; justify-self: start; }
+  .browser header { flex-wrap: wrap; }
+  .browser header .btn { margin-left: 0; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></symbol>
+  <symbol id="i-windows" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.4 10.4 4.4v7H3zM11.4 4.2 21 3v8.4h-9.6zM3 12.6h7.4v7l-7.4-1zM11.4 12.6H21V21l-9.6-1.3z"/></symbol>
+  <symbol id="i-apple" viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.6c0-2.5 2-3.7 2.1-3.8-1.2-1.7-3-1.9-3.6-2-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.2 2.5-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.3.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.8-1.1-2.8-4.1zM14 5.2c.7-.8 1.2-2 1-3.2-1 .1-2.2.7-2.9 1.5-.7.7-1.2 1.9-1.1 3.1 1.2.1 2.3-.6 3-1.4z"/></symbol>
+  <symbol id="i-linux" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5c-2.2 0-3.4 1.9-3.4 4.4 0 1.6-.6 2.6-1.6 4-1.2 1.6-2.3 3.8-2 6.1"/><path d="M12 2.5c2.2 0 3.4 1.9 3.4 4.4 0 1.6.6 2.6 1.6 4 1.2 1.6 2.3 3.8 2 6.1"/><path d="M5 17c-1 .3-1.6 1.2-1.2 2s1.5 1 2.6 1.5 1.8 1.1 2.6.8.8-1.4.3-2.4S8 16.5 7.3 15.6"/><path d="M19 17c1 .3 1.6 1.2 1.2 2s-1.5 1-2.6 1.5-1.8 1.1-2.6.8-.8-1.4-.3-2.4 1.3-2.4 2-3.3"/><path d="M9.3 20.6c1.7.5 3.7.5 5.4 0"/><circle cx="10.3" cy="7" r=".6" fill="currentColor"/><circle cx="13.7" cy="7" r=".6" fill="currentColor"/><path d="M10.5 9.3 12 10.4l1.5-1.1"/></symbol>
+  <symbol id="i-chrome" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M12 8.5h8.2M9 13.8 4.9 6.6M15 13.8l-4.1 7.1"/></symbol>
+  <symbol id="i-firefox" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 9.5A9 9 0 1 1 6 4.6"/><path d="M6 4.6c.2 1.6 1 2.6 2.1 3.1C9.4 6.2 11.6 5.6 13.5 6c-1.5.6-2.6 1.7-2.8 2.9 2.4-.4 5 .9 5.6 3.4.7 3-1.8 5.6-4.8 5.3-2.6-.2-4.4-2.4-4.3-4.8"/><path d="M20.5 9.5c-.6-2.6-2.5-4.8-5-5.9"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.3 7.5 9.5 4.4-1.2 7.5-4.9 7.5-9.5V6z"/><path d="m8.8 12 2.2 2.2 4.3-4.4"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.2"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></symbol>
+  <symbol id="i-github" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.4 1.1 2.9.8.1-.7.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.7-1 2.7-1 .6 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.3 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></symbol>
+</svg>
+
+<div class="top">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="CleanNet home"><img src="assets/img/icon-64.png" alt="" width="28" height="28">CleanNet</a>
+    <nav aria-label="Main">
+      <a href="#download">Download</a>
+      <a href="#extension">Browser extension</a>
+      <a href="#features">Features</a>
+      <a class="gh" href="https://github.com/habitual69/CleanNet">GitHub</a>
+    </nav>
+  </div>
+</div>
+
+<main id="main">
+  <div class="hero" id="top">
+    <div class="wrap">
+      <div>
+        <h1>Ads and trackers stop <em>on your own computer.</em></h1>
+        <p class="lede">CleanNet filters every browser and app through a small proxy that runs on your machine. Filter lists, DNS protection, HTTPS filtering and parental control, free and open source. Nothing you browse leaves your computer.</p>
+        <div class="cta">
+          <a class="btn btn-primary btn-lg" id="primary" href="#download">
+            <svg aria-hidden="true"><use href="#i-download"/></svg>
+            <span id="primary-label">Download CleanNet</span>
+          </a>
+          <p class="meta" id="primary-meta">Windows, macOS and Linux · free</p>
+          <p class="alt"><a href="#download">Other systems</a> · <a href="#extension">Browser extension only</a></p>
+        </div>
+      </div>
+      <div class="window">
+        <img src="assets/img/home.webp" width="1145" height="844" alt="The CleanNet dashboard: a live traffic chart of allowed and blocked requests, counts of blocked and allowed requests, and the list of protection modules, all turned on." fetchpriority="high">
+      </div>
+    </div>
+    <figure class="band" aria-hidden="true">
+      <figcaption><span>Live traffic, one bar per second, as the app draws it (illustration)</span><span class="legend"><span><i style="background:var(--mint)"></i>Allowed</span><span><i style="background:var(--coral)"></i>Blocked</span></span></figcaption>
+      <canvas id="band"></canvas>
+    </figure>
+  </div>
+
+  <section id="download">
+    <div class="wrap">
+      <div class="head">
+        <h2>Download CleanNet <span id="ver">8.1.0</span></h2>
+        <p>One installer per system. CleanNet updates its filter lists by itself; new app versions appear here and on <a href="https://github.com/habitual69/CleanNet/releases">GitHub Releases</a>.</p>
+      </div>
+      <div class="manifest" id="rows">
+        <div class="row" data-os="windows" data-asset="x64-setup\.exe$">
+          <div class="os"><svg aria-hidden="true"><use href="#i-windows"/></svg></div>
+          <div><h3>Windows</h3><p class="sub">Windows 10 and 11, 64-bit · installer (.exe)</p></div>
+          <div class="facts"></div>
+          <a class="btn btn-secondary" href="https://github.com/habitual69/CleanNet/releases/latest"><svg aria-hidden="true"><use href="#i-download"/></svg>Download</a>
+        </div>
+        <div class="row" data-os="mac" data-asset="aarch64\.dmg$">
+          <div class="os"><svg aria-hidden="true"><use href="#i-apple"/></svg></div>
+          <div><h3>macOS · Apple silicon</h3><p class="sub">M1 and later, macOS 12 or newer · disk image (.dmg)</p></div>
+          <div class="facts"></div>
+          <a class="btn btn-secondary" href="https://github.com/habitual69/CleanNet/releases/latest"><svg aria-hidden="true"><use href="#i-download"/></svg>Download</a>
+        </div>
+        <div class="row" data-os="mac-intel" data-asset="(x64|x86_64)\.dmg$">
+          <div class="os"><svg aria-hidden="true"><use href="#i-apple"/></svg></div>
+          <div><h3>macOS · Intel</h3><p class="sub">Intel Macs, macOS 12 or newer · disk image (.dmg)</p></div>
+          <div class="facts"></div>
+          <a class="btn btn-secondary" href="https://github.com/habitual69/CleanNet/releases/latest"><svg aria-hidden="true"><use href="#i-download"/></svg>Download</a>
+        </div>
+        <div class="row" data-os="linux" data-asset="\.AppImage$">
+          <div class="os"><svg aria-hidden="true"><use href="#i-linux"/></svg></div>
+          <div><h3>Linux · AppImage</h3><p class="sub">Any 64-bit distribution with a system tray · make it executable, then run</p></div>
+          <div class="facts"></div>
+          <a class="btn btn-secondary" href="https://github.com/habitual69/CleanNet/releases/latest"><svg aria-hidden="true"><use href="#i-download"/></svg>Download</a>
+        </div>
+        <div class="row" data-os="linux-deb" data-asset="\.deb$">
+          <div class="os"><svg aria-hidden="true"><use href="#i-linux"/></svg></div>
+          <div><h3>Linux · Debian and Ubuntu</h3><p class="sub">Debian, Ubuntu, Mint and derivatives, 64-bit · package (.deb)</p></div>
+          <div class="facts"></div>
+          <a class="btn btn-secondary" href="https://github.com/habitual69/CleanNet/releases/latest"><svg aria-hidden="true"><use href="#i-download"/></svg>Download</a>
+        </div>
+      </div>
+      <div class="notes">
+        <p><svg aria-hidden="true"><use href="#i-info"/></svg><span>The installers aren't code-signed yet. On Windows, choose <b>More info → Run anyway</b> if SmartScreen asks. On a Mac, right-click CleanNet and choose <b>Open</b> the first time.</span></p>
+        <p id="hash-note" hidden><svg aria-hidden="true"><use href="#i-shield"/></svg><span>Each file's SHA-256 checksum is shown beside it. Click a checksum to copy it.</span></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="extension">
+    <div class="wrap">
+      <div class="head">
+        <h2>CleanNet Shield for your browser</h2>
+        <p>The companion extension blocks ads and trackers inside the browser, removes YouTube ad slots, cancels risky executable downloads and lets you hide any element. It works with or without the desktop app.</p>
+      </div>
+      <div class="ext">
+        <article class="browser" data-asset="chrome\.zip$">
+          <header>
+            <div class="os"><svg aria-hidden="true"><use href="#i-chrome"/></svg></div>
+            <div><h3>Chrome and Edge</h3><p class="sub">Also Brave, Vivaldi, Opera<span class="facts"></span></p></div>
+            <a class="btn btn-secondary" href="https://github.com/habitual69/CleanNet/releases/latest"><svg aria-hidden="true"><use href="#i-download"/></svg>Download .zip</a>
+          </header>
+          <ol>
+            <li><span>Unzip the download into a folder you'll keep.</span></li>
+            <li><span>Open <code>chrome://extensions</code> (Edge: <code>edge://extensions</code>) and turn on <b>Developer mode</b>.</span></li>
+            <li><span>Click <b>Load unpacked</b> and pick the folder.</span></li>
+          </ol>
+        </article>
+        <article class="browser" data-asset="firefox\.zip$">
+          <header>
+            <div class="os"><svg aria-hidden="true"><use href="#i-firefox"/></svg></div>
+            <div><h3>Firefox</h3><p class="sub">Firefox for desktop<span class="facts"></span></p></div>
+            <a class="btn btn-secondary" href="https://github.com/habitual69/CleanNet/releases/latest"><svg aria-hidden="true"><use href="#i-download"/></svg>Download .zip</a>
+          </header>
+          <ol>
+            <li><span>Open <code>about:debugging#/runtime/this-firefox</code>.</span></li>
+            <li><span>Click <b>Load Temporary Add-on…</b></span></li>
+            <li><span>Pick the downloaded .zip. Firefox keeps it until you restart the browser.</span></li>
+          </ol>
+        </article>
+      </div>
+      <p class="ext-note">Browsers only install extensions from their stores by themselves, so loading CleanNet Shield is a one-time manual step. If you use the desktop app, it already includes the extension: click <b>Install Extension</b> on its Protection page.</p>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <div class="head">
+        <h2>Everything runs on your machine</h2>
+        <p>The same modules you'll see in the app. Pick one to see its screen.</p>
+      </div>
+      <div class="tour">
+        <div class="modules" role="tablist" aria-label="Protection modules" aria-orientation="vertical">
+          <button class="module" role="tab" aria-selected="true" aria-controls="stage" data-shot="protection"><strong>Ad and tracker blocking</strong><span class="on">On by default</span><span>AdGuard-syntax filter lists that update themselves, popular lists such as EasyList and HaGeZi, and your own rules.</span></button>
+          <button class="module" role="tab" aria-selected="false" aria-controls="stage" data-shot="https-filtering" tabindex="-1"><strong>HTTPS filtering</strong><span class="on optional">Needs certificate</span><span>Install CleanNet's own certificate, made on your computer, to filter inside secure pages: page rules, URL paths and tracking parameters.</span></button>
+          <button class="module" role="tab" aria-selected="false" aria-controls="stage" data-shot="parental" tabindex="-1"><strong>Parental control</strong><span class="on off">Off by default</span><span>Adult and gambling lists, 43 services, categories, recreation time, Safe search and YouTube Restricted Mode, behind a password.</span></button>
+          <button class="module" role="tab" aria-selected="false" aria-controls="stage" data-shot="filter-editor" tabindex="-1"><strong>Filter Editor</strong><span class="on optional">Built in</span><span>Turn lists on and off, add any list by address or file, and write your own rules with a preview.</span></button>
+        </div>
+        <figure class="stage" id="stage" role="tabpanel">
+          <div class="window">
+            <img class="shown" data-shot="protection" src="assets/img/protection.webp" width="1145" height="844" alt="CleanNet's Protection page with the ad blocking, tracking, annoyance, DNS, browsing security and extension modules." loading="lazy">
+            <img data-shot="https-filtering" aria-hidden="true" src="assets/img/https-filtering.webp" width="1145" height="844" alt="HTTPS filtering settings with the option to decrypt HTTPS traffic and install CleanNet's certificate." loading="lazy">
+            <img data-shot="parental" aria-hidden="true" src="assets/img/parental.webp" width="1145" height="844" alt="Parental control settings: adult sites, family-safe DNS, gambling, websites and apps, categories, recreation time and safe search." loading="lazy">
+            <img data-shot="filter-editor" aria-hidden="true" src="assets/img/filter-editor.webp" width="1145" height="844" alt="The Filter Editor listing installed filters with their rule counts, next to an empty user rules list." loading="lazy">
+          </div>
+          <figcaption>Screens from CleanNet 8.1.0 on Windows, with demo data.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="trust">
+    <div class="wrap">
+      <h2>Nothing you browse leaves your computer.</h2>
+      <div>
+        <dl>
+          <div><dt>Local by design</dt><dd>The proxy listens only on your own machine (127.0.0.1). No account, no telemetry, no CleanNet server.</dd></div>
+          <div><dt>Only the downloads it needs</dt><dd>CleanNet goes online to fetch filter lists and userscript updates, and to look up sites through the DNS server you choose.</dd></div>
+          <div><dt>Your certificate, your keys</dt><dd>Nothing inside HTTPS is decrypted until you install CleanNet's certificate. It is generated on your computer and you can remove it at any time.</dd></div>
+          <div><dt>Open source</dt><dd>Every line is public under the MIT License, so anyone can check what it does.</dd></div>
+        </dl>
+        <a class="btn btn-secondary" href="https://github.com/habitual69/CleanNet"><svg aria-hidden="true"><use href="#i-github"/></svg>Read the code on GitHub</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="assets/img/icon-64.png" alt="" width="22" height="22">CleanNet</a>
+    <a href="https://github.com/habitual69/CleanNet/blob/main/CHANGELOG.md">What's new</a>
+    <a href="https://github.com/habitual69/CleanNet/blob/main/SECURITY.md">Security</a>
+    <a href="https://github.com/habitual69/CleanNet/blob/main/CONTRIBUTING.md">Contribute</a>
+    <a href="https://github.com/habitual69/CleanNet/issues">Report a problem</a>
+    <p class="small">MIT License. CleanNet is an independent project, not affiliated with or endorsed by AdGuard or any other company named here.</p>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  const REPO = "habitual69/CleanNet";
+  const RELEASES = `https://github.com/${REPO}/releases/latest`;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Which system is this? macOS can't tell Apple silicon from Intel in the
+  // browser reliably, so Macs get the Apple silicon build with Intel listed below.
+  const ua = navigator.userAgent;
+  const platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
+  let os = null;
+  if (/Android|iPhone|iPad|iPod/i.test(ua)) os = null;
+  else if (/Win/i.test(platform) || /Windows/i.test(ua)) os = "windows";
+  else if (/Mac/i.test(platform) || /Mac OS X/i.test(ua)) os = "mac";
+  else if (/Linux/i.test(platform) || /Linux/i.test(ua)) os = "linux";
+  const names = { windows: "Windows", mac: "Mac", linux: "Linux" };
+  const primary = document.getElementById("primary");
+  const primaryLabel = document.getElementById("primary-label");
+  const primaryMeta = document.getElementById("primary-meta");
+  const yourRow = os && document.querySelector(`.row[data-os="${os}"]`);
+  if (yourRow) {
+    yourRow.classList.add("is-you");
+    yourRow.querySelector("h3").insertAdjacentHTML("beforeend", '<span class="you">Your system</span>');
+    primaryLabel.textContent = `Download for ${names[os]}`;
+    primary.href = RELEASES;
+  }
+
+  const mb = (b) => (b / 1048576).toFixed(1) + " MB";
+  const toast = document.getElementById("toast");
+  let toastTimer;
+  const say = (text) => {
+    toast.textContent = text;
+    toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove("show"), 2200);
+  };
+
+  // Fill in real file links, sizes and checksums from the latest release.
+  // Without it (offline, rate-limited) every button still opens the release page.
+  fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: "application/vnd.github+json" } })
+    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+    .then((rel) => {
+      const version = (rel.tag_name || "").replace(/^v/, "");
+      if (version) document.getElementById("ver").textContent = version;
+      const find = (pattern) => (rel.assets || []).find((a) => new RegExp(pattern, "i").test(a.name));
+      document.querySelectorAll("[data-asset]").forEach((el) => {
+        const asset = find(el.dataset.asset);
+        if (!asset) return;
+        const link = el.querySelector("a.btn");
+        link.href = asset.browser_download_url;
+        link.setAttribute("download", "");
+        const facts = el.querySelector(".facts");
+        facts.textContent = (facts.closest(".sub") ? " · " : "") + mb(asset.size);
+        const digest = (asset.digest || "").replace(/^sha256:/, "");
+        if (digest && el.classList.contains("row")) {
+          const b = document.createElement("button");
+          b.className = "hash";
+          b.type = "button";
+          b.textContent = `SHA-256 ${digest.slice(0, 12)}…`;
+          b.title = `Copy the SHA-256 checksum: ${digest}`;
+          b.addEventListener("click", () => navigator.clipboard.writeText(digest).then(() => say("Checksum copied")));
+          facts.append(document.createElement("br"), b);
+          document.getElementById("hash-note").hidden = false;
+        }
+        if (el === yourRow) {
+          primary.href = asset.browser_download_url;
+          primary.setAttribute("download", "");
+          primaryMeta.textContent = `Version ${version} · ${mb(asset.size)} · ${el.querySelector(".sub").textContent.split(" · ")[0]}`;
+        }
+      });
+    })
+    .catch(() => {});
+
+  // Module rows switch the screenshot (a vertical tab list).
+  const tabs = [...document.querySelectorAll(".module")];
+  const shots = [...document.querySelectorAll(".stage img")];
+  const select = (tab, focus) => {
+    tabs.forEach((t) => {
+      const on = t === tab;
+      t.setAttribute("aria-selected", on);
+      t.tabIndex = on ? 0 : -1;
+    });
+    shots.forEach((s) => {
+      const on = s.dataset.shot === tab.dataset.shot;
+      s.classList.toggle("shown", on);
+      s.setAttribute("aria-hidden", !on);
+    });
+    if (focus) tab.focus();
+  };
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => select(t));
+    t.addEventListener("keydown", (e) => {
+      const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+      if (step) { e.preventDefault(); select(tabs[(i + step + tabs.length) % tabs.length], true); }
+      if (e.key === "Home") { e.preventDefault(); select(tabs[0], true); }
+      if (e.key === "End") { e.preventDefault(); select(tabs[tabs.length - 1], true); }
+    });
+  });
+
+  // The live traffic band, drawn the way the app's dashboard draws it:
+  // one bar per second, allowed in mint with blocked stacked on top in coral.
+  const canvas = document.getElementById("band");
+  const ctx = canvas.getContext("2d");
+  const BAR = 14, GAP = 4;
+  let bars = [], offset = 0, last = 0, seed = 7, running = false;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const next = (prev) => {
+    const base = prev ? prev.total * 0.7 + (0.3 + rand() * 0.7) * 0.3 : 0.5;
+    const spike = rand() < 0.08 ? 0.35 : 0;
+    const total = Math.min(1, Math.max(0.15, base + spike - 0.04));
+    return { total, blocked: total * (0.06 + rand() * (spike ? 0.22 : 0.1)) };
+  };
+  const fill = () => {
+    const need = Math.ceil(canvas.clientWidth / (BAR + GAP)) + 2;
+    while (bars.length < need) bars.push(next(bars[bars.length - 1]));
+  };
+  const size = () => {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = canvas.clientWidth * dpr;
+    canvas.height = canvas.clientHeight * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    fill();
+    draw();
+  };
+  const draw = () => {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    ctx.clearRect(0, 0, w, h);
+    bars.forEach((b, i) => {
+      const x = i * (BAR + GAP) - offset;
+      const total = b.total * (h - 30);
+      const blocked = Math.max(3, b.blocked * (h - 30));
+      const y = h - total;
+      ctx.globalAlpha = 0.3 + 0.55 * Math.min(1, x / (w * 0.6));
+      ctx.fillStyle = "#3ddc97";
+      ctx.beginPath(); ctx.roundRect(x, y + blocked + 2, BAR, total - blocked - 2, [2, 2, 0, 0]); ctx.fill();
+      ctx.fillStyle = "#f2705e";
+      ctx.beginPath(); ctx.roundRect(x, y, BAR, blocked, 2); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+  };
+  const tick = (t) => {
+    if (!last) last = t;
+    // One bar per second, sliding smoothly like the app's band.
+    offset += ((t - last) / 1000) * (BAR + GAP);
+    last = t;
+    while (offset >= BAR + GAP) { offset -= BAR + GAP; bars.shift(); bars.push(next(bars[bars.length - 1])); }
+    draw();
+    if (document.hidden) { running = false; last = 0; return; }
+    requestAnimationFrame(tick);
+  };
+  const start = () => { if (!running && !document.hidden) { running = true; last = 0; requestAnimationFrame(tick); } };
+  size();
+  addEventListener("resize", size);
+  if (!reduce) {
+    start();
+    document.addEventListener("visibilitychange", start);
+  }
+})();
+</script>
+</body>
+</html>
