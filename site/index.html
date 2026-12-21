@@ -478,7 +478,7 @@ footer .small { flex-basis: 100%; }
     primary.href = RELEASES;
   }
 
-  const mb = (b) => (b / 1048576).toFixed(1) + " MB";
+  const mb = (b) => (b < 1048576 ? Math.round(b / 1024) + " KB" : (b / 1048576).toFixed(1) + " MB");
   const toast = document.getElementById("toast");
   let toastTimer;
   const say = (text) => {
