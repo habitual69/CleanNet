@@ -19,6 +19,7 @@ mod ffi {
         pub fn SetWindowLongPtrW(hwnd: isize, index: i32, value: isize) -> isize;
         pub fn InvalidateRect(hwnd: isize, rect: *const c_void, erase: i32) -> i32;
         pub fn AllowSetForegroundWindow(pid: u32) -> i32;
+        pub fn MessageBoxW(hwnd: isize, text: *const u16, caption: *const u16, flags: u32) -> i32;
     }
     #[link(name = "kernel32")]
     extern "system" {
@@ -160,6 +161,44 @@ pub fn single_instance() -> bool {
         }
     }
     true
+}
+
+/// Whether CleanNet is open, without asking it to show its window.
+#[cfg(windows)]
+pub fn already_running() -> bool {
+    unsafe {
+        let name = wide("Local\\CleanNet.Desktop.SingleInstance");
+        let m = ffi::CreateMutexW(std::ptr::null(), 0, name.as_ptr());
+        let running = m != 0 && ffi::GetLastError() == 183; // ERROR_ALREADY_EXISTS
+        if m != 0 {
+            ffi::CloseHandle(m);
+        }
+        running
+    }
+}
+
+#[cfg(not(windows))]
+pub fn already_running() -> bool {
+    false
+}
+
+/// Report the result of a command-line action. The Windows build has no
+/// console, so it shows a message box there.
+#[cfg(windows)]
+pub fn tell(text: &str, error: bool) {
+    let flags = if error { 0x10 } else { 0x40 }; // MB_ICONERROR / MB_ICONINFORMATION
+    unsafe {
+        ffi::MessageBoxW(0, wide(text).as_ptr(), wide(TITLE).as_ptr(), flags);
+    }
+}
+
+#[cfg(not(windows))]
+pub fn tell(text: &str, error: bool) {
+    if error {
+        eprintln!("{text}");
+    } else {
+        println!("{text}");
+    }
 }
 
 /// Show the window whenever a second launch signals (see `single_instance`).

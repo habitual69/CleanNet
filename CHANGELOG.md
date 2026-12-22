@@ -4,6 +4,19 @@ All notable changes to CleanNet are documented here.
 
 ## [Unreleased]
 
+## [8.1.1] - 2026-12-22
+
+### Fixed
+
+- Uninstalling CleanNet on Windows now removes its root certificate from the
+  trust store and deletes the private key, so nothing it trusted stays behind.
+  It also turns off launch at startup and puts back a system proxy left set by a
+  forced quit. Updating to a newer version keeps the certificate.
+- New `--remove-certificate` option for copies without an uninstaller (the bare
+  `.exe`, the AppImage, the `.deb` and the macOS app): it removes the certificate
+  and its private key, even when the app's data is already gone. See README,
+  "Uninstall".
+
 ## [8.1.0] - 2026-12-22
 
 ### Added

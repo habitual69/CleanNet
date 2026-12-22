@@ -92,8 +92,44 @@ fn parse_steps(args: &[String]) -> Vec<app::Step> {
     out
 }
 
+/// Remove CleanNet's root certificate and private key. The uninstaller also
+/// puts the system proxy back if a forced quit left it set, and turns off
+/// launch at startup; it reports nothing, since Windows asks before removing
+/// the certificate. Returns the process exit code.
+fn remove_from_system(uninstall: bool) -> i32 {
+    if win::already_running() {
+        if !uninstall {
+            win::tell("Quit CleanNet first: right-click its tray icon and choose Quit CleanNet. Then run this again.", true);
+        }
+        return 2;
+    }
+    let result = cleannet::certs::remove_ca_and_key();
+    if uninstall {
+        cleannet::blocker::recover_stale_proxy();
+        let _ = cleannet::system::set_launch_at_startup(false);
+        return i32::from(result.is_err());
+    }
+    match result {
+        Ok(()) => {
+            win::tell("CleanNet's certificate is no longer trusted, and its certificate files and private key are deleted.", false);
+            0
+        }
+        Err(e) => {
+            win::tell(&format!("CleanNet couldn't finish removing its certificate: {e}\n\nIf \"CleanNet Personal CA\" is still among your trusted root certificates, remove it by hand."), true);
+            1
+        }
+    }
+}
+
 fn main() -> eframe::Result<()> {
     let args: Vec<String> = std::env::args().collect();
+    // `--remove-certificate` is for copies without an uninstaller (the bare
+    // .exe, the AppImage, the macOS app); the Windows uninstaller runs
+    // `--uninstall`. See README, "Uninstall".
+    let uninstall = args.iter().any(|a| a == "--uninstall");
+    if uninstall || args.iter().any(|a| a == "--remove-certificate") {
+        std::process::exit(remove_from_system(uninstall));
+    }
     let launch = Launch {
         screenshot: arg_value(&args, "--screenshot").map(PathBuf::from),
         screen: arg_value(&args, "--screen"),

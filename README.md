@@ -110,6 +110,33 @@ one-time manual step. The folder stays at the same path, so updates don't need a
 reload. The extension works without the desktop app too; see
 [`extension/README.md`](extension/README.md).
 
+## Uninstall
+
+If you installed CleanNet's certificate for HTTPS filtering, it stays trusted until
+it's removed, and its private key stays in your data folder. Remove both before you
+delete the app.
+
+**Windows installer:** uninstall CleanNet from **Settings → Apps**. The
+uninstaller takes the certificate out of the trust store (Windows asks you to
+confirm), deletes the private key, and turns off launch at startup. Updating to a
+newer version keeps them.
+
+**Everything else** (the bare `.exe`, the AppImage, the `.deb`, the macOS app) has
+no uninstaller that does this, so remove the certificate yourself first. Either:
+
+- open **Settings → Network → HTTPS filtering** and choose **Remove certificate**, or
+- quit CleanNet and run it once with `--remove-certificate`. This removes the
+  certificate even if the app's data is already gone:
+
+  | System | Command |
+  |---|---|
+  | Windows | `cleannet.exe --remove-certificate` |
+  | macOS | `/Applications/CleanNet.app/Contents/MacOS/cleannet --remove-certificate` |
+  | Linux AppImage | `./cleannet_*_x86_64.AppImage --remove-certificate` |
+  | Linux `.deb` | `cleannet --remove-certificate` |
+
+Then delete the app and, if you want, the data folder above.
+
 ## Build from source
 
 You need Rust stable (pinned in `rust-toolchain.toml`).

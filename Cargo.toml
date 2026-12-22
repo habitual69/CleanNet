@@ -1,6 +1,6 @@
 [package]
 name = "cleannet"
-version = "8.1.0"
+version = "8.1.1"
 edition = "2021"
 authors = ["CleanNet contributors"]
 description = "CleanNet desktop protection manager"
@@ -56,3 +56,8 @@ icons = [
 ]
 # Settings > Support > Documents opens these from beside the executable.
 resources = ["extension", "README.md", "CHANGELOG.md", "LICENSE", "THIRD_PARTY_NOTICES.md", "SECURITY.md"]
+
+[package.metadata.packager.nsis]
+# The uninstaller removes CleanNet's root certificate and private key; see
+# packaging/windows/installer.nsi.
+template = "packaging/windows/installer.nsi"

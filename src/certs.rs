@@ -528,27 +528,86 @@ pub fn install_ca() -> Result<CaInfo, String> {
 
 pub fn remove_ca() -> Result<CaInfo, String> {
     let bundle = ca_bundle()?;
+    remove_from_stores(&bundle.sha1_hex, || check_ca_installed(&bundle))?;
+    invalidate_trust_cache();
+    Ok(ca_info())
+}
+
+/// Takes CleanNet's root certificate out of the trust stores, then deletes the
+/// certificate files and the private key. It never creates a CA. The Windows
+/// uninstaller runs it (`cleannet --uninstall`); copies that have no
+/// uninstaller run it with `cleannet --remove-certificate`.
+pub fn remove_ca_and_key() -> Result<(), String> {
+    let result = if ca_pem_path().is_file() && ca_key_path().is_file() {
+        remove_ca().map(|_| ())
+    } else {
+        // The files are gone but the certificate may still be trusted:
+        // remove it by name.
+        remove_from_stores(CA_COMMON_NAME, ca_name_in_store)
+    };
+    // The key goes even if the store refused: without it the certificate
+    // left behind can't sign anything.
+    let dir = certs_dir();
+    if dir.exists() {
+        if let Err(e) = std::fs::remove_dir_all(&dir) {
+            return Err(format!("could not delete {}: {e}", dir.display()));
+        }
+    }
+    if let Ok(mut guard) = CA_STATE.get_or_init(|| Mutex::new(None)).lock() {
+        *guard = None;
+    }
+    invalidate_trust_cache();
+    result
+}
+
+/// Whether a certificate named like CleanNet's is still trusted, for when its
+/// files are gone.
+fn ca_name_in_store() -> bool {
     #[cfg(windows)]
     {
-        let out = run_certutil(&["-user", "-delstore", "Root", &bundle.sha1_hex])?;
-        if !out.status.success() && check_ca_installed(&bundle) {
-            return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
-        }
+        run_certutil(&["-user", "-verifystore", "Root", CA_COMMON_NAME])
+            .map(|o| o.status.success())
+            .unwrap_or(false)
     }
     #[cfg(target_os = "macos")]
     {
-        let _ = &bundle;
+        std::process::Command::new("security")
+            .args(["find-certificate", "-c", CA_COMMON_NAME])
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false)
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        false
+    }
+}
+
+/// `windows_id` is the certificate's SHA-1 thumbprint or its common name;
+/// certutil takes either. The other platforms remove it by name.
+fn remove_from_stores(windows_id: &str, still_installed: impl Fn() -> bool) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let out = run_certutil(&["-user", "-delstore", "Root", windows_id])?;
+        if !out.status.success() && still_installed() {
+            return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = windows_id;
+    #[cfg(target_os = "macos")]
+    {
         let out = std::process::Command::new("security")
             .args(["delete-certificate", "-c", CA_COMMON_NAME])
             .output()
             .map_err(|e| format!("could not run macOS security tool: {e}"))?;
-        if !out.status.success() && check_ca_installed(&bundle) {
+        if !out.status.success() && still_installed() {
             return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
         }
     }
     #[cfg(all(unix, not(target_os = "macos")))]
     {
-        let _ = &bundle;
+        let _ = &still_installed;
         if let Some(home) = std::env::var_os("HOME") {
             let nssdb = PathBuf::from(home).join(".pki").join("nssdb");
             if nssdb.is_dir() {
@@ -577,8 +636,7 @@ pub fn remove_ca() -> Result<CaInfo, String> {
                 .output();
         }
     }
-    invalidate_trust_cache();
-    Ok(ca_info())
+    Ok(())
 }
 
 pub fn regenerate_ca() -> Result<CaInfo, String> {
@@ -602,6 +660,31 @@ mod tests {
     use rustls::{ClientConfig, ClientConnection, RootCertStore, ServerConfig, ServerConnection};
     use rustls_pki_types::ServerName;
     use std::io::{Read, Write};
+
+    #[test]
+    fn remove_ca_and_key_deletes_the_certificate_files_and_key() {
+        let tmp = std::env::temp_dir().join(format!("cleannet-remove-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::env::set_var("CLEARNET_DATA_DIR", &tmp);
+        if let Ok(mut guard) = CA_STATE.get_or_init(|| Mutex::new(None)).lock() {
+            *guard = None;
+        }
+        // A CA that was never trusted, so removing it by thumbprint finds
+        // nothing in the store and the system asks nothing. Don't test the
+        // by-name path here: it would remove a real CleanNet CA.
+        let key = KeyPair::generate().expect("key");
+        let cert = ca_params().self_signed(&key).expect("self sign");
+        std::fs::create_dir_all(certs_dir()).expect("certs dir");
+        write_ca_files(&cert.pem(), cert.der().as_ref(), &key.serialize_pem()).expect("write");
+        assert!(ca_key_path().is_file());
+
+        remove_ca_and_key().expect("removed");
+        assert!(!certs_dir().exists(), "certificate files and key are deleted");
+        assert!(CA_STATE.get().and_then(|m| m.lock().ok().map(|g| g.is_none())).unwrap_or(true));
+
+        std::env::remove_var("CLEARNET_DATA_DIR");
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
 
     #[test]
     fn leaf_certificate_validates_against_ca_in_rustls() {
