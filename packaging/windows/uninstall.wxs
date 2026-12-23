@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Added to cargo-packager's MSI through [package.metadata.packager.wix].
+     On a real uninstall (not an upgrade) it runs cleannet with the uninstall option
+     before the files go: that takes CleanNet's root certificate out of the
+     trust store, deletes its private key, puts back a proxy setting a forced
+     quit left behind and turns off launch at startup. It runs as the user
+     (Impersonate), because the certificate is in the user's own store. -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <CustomAction Id="CleanNetUninstall" FileKey="Path" ExeCommand="--uninstall"
+                  Execute="deferred" Impersonate="yes" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="CleanNetUninstall" Before="RemoveFiles">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
+    </InstallExecuteSequence>
+  </Fragment>
+</Wix>

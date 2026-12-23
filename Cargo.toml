@@ -1,6 +1,6 @@
 [package]
 name = "cleannet"
-version = "8.1.1"
+version = "8.1.2"
 edition = "2021"
 authors = ["CleanNet contributors"]
 description = "CleanNet desktop protection manager"
@@ -61,3 +61,8 @@ resources = ["extension", "README.md", "CHANGELOG.md", "LICENSE", "THIRD_PARTY_N
 # The uninstaller removes CleanNet's root certificate and private key; see
 # packaging/windows/installer.nsi.
 template = "packaging/windows/installer.nsi"
+
+[package.metadata.packager.wix]
+# The MSI runs the same cleanup on uninstall; see packaging/windows/uninstall.wxs.
+fragment-paths = ["packaging/windows/uninstall.wxs"]
+custom-action-refs = ["CleanNetUninstall"]

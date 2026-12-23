@@ -671,7 +671,7 @@ dependencies = [
 
 [[package]]
 name = "cleannet"
-version = "8.1.1"
+version = "8.1.2"
 dependencies = [
  "eframe",
  "egui_extras",

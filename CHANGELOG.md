@@ -4,6 +4,13 @@ All notable changes to CleanNet are documented here.
 
 ## [Unreleased]
 
+## [8.1.2] - 2026-12-23
+
+### Added
+
+- A Windows `.msi` installer next to the setup program. Uninstalling it removes
+  CleanNet's root certificate and private key the same way; upgrades keep them.
+
 ## [8.1.1] - 2026-12-22
 
 ### Fixed

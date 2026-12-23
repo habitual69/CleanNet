@@ -38,7 +38,7 @@ jobs:
         include:
           - platform: windows-latest
             target: x86_64-pc-windows-msvc
-            formats: nsis
+            formats: nsis,wix
           - platform: macos-latest
             target: aarch64-apple-darwin
             formats: app,dmg
@@ -82,7 +82,7 @@ jobs:
         shell: bash
         run: |
           shopt -s nullglob
-          files=(target/release/bundle/*.exe target/release/bundle/*.dmg target/release/bundle/*.deb target/release/bundle/*.AppImage)
+          files=(target/release/bundle/*.exe target/release/bundle/*.msi target/release/bundle/*.dmg target/release/bundle/*.deb target/release/bundle/*.AppImage)
           if [ ${#files[@]} -eq 0 ]; then echo "No installers found" >&2; ls -R target/release/bundle || true; exit 1; fi
           gh release upload "$TAG" "${files[@]}" --clobber
 
