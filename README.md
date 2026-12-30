@@ -14,6 +14,7 @@ and privacy options. Nothing is sent to a cloud service.
 [![Latest release](https://img.shields.io/github/v/release/habitual69/CleanNet?include_prereleases&label=release)](../../releases/latest)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-3ddc97)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
+[![Listed on Rustyard](https://rustyard.store/badge.svg)](https://rustyard.store/apps/cleannet/)
 
 [Website](https://habitual69.github.io/CleanNet/) · [Download](../../releases/latest) · [Features](#features) · [Build from source](#build-from-source) · [Contributing](CONTRIBUTING.md)
 
