@@ -4,6 +4,8 @@ All notable changes to CleanNet are documented here.
 
 ## [Unreleased]
 
+## [8.1.4] - 2027-01-02
+
 ### Fixed
 
 - Linux: curl, wget, git, pip and other terminal tools no longer fail with a
