@@ -4,6 +4,8 @@ All notable changes to CleanNet are documented here.
 
 ## [Unreleased]
 
+## [8.1.3] - 2027-01-02
+
 ### Fixed
 
 - Linux: CleanNet starts again. The `.deb` stopped with "GTK has not been
