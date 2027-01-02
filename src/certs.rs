@@ -238,6 +238,7 @@ fn ca_bundle() -> Result<Arc<CaBundle>, String> {
 }
 
 fn invalidate_trust_cache() {
+    crate::blocker::forget_cert_refusals();
     if let Ok(mut guard) = TRUST_CACHE.get_or_init(|| Mutex::new(None)).lock() {
         *guard = None;
     }
@@ -355,6 +356,31 @@ fn check_ca_installed(bundle: &CaBundle) -> bool {
     }
 }
 
+/// Whether CleanNet's certificate was imported into a Firefox profile.
+#[cfg(target_os = "linux")]
+pub fn firefox_has_ca() -> bool {
+    let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else { return false };
+    [
+        ".mozilla/firefox",
+        ".config/mozilla/firefox",
+        "snap/firefox/common/.mozilla/firefox",
+        ".var/app/org.mozilla.firefox/.mozilla/firefox",
+    ]
+    .iter()
+    .filter_map(|dir| std::fs::read_dir(home.join(dir)).ok())
+    .flatten()
+    .flatten()
+    .map(|profile| profile.path())
+    .filter(|profile| profile.join("cert9.db").is_file())
+    .any(|profile| {
+        std::process::Command::new("certutil")
+            .args(["-L", "-n", CA_COMMON_NAME, "-d"])
+            .arg(format!("sql:{}", profile.display()))
+            .output()
+            .is_ok_and(|out| out.status.success())
+    })
+}
+
 pub fn is_ca_installed() -> bool {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -392,7 +418,7 @@ fn platform_install_note() -> &'static str {
     }
     #[cfg(all(unix, not(target_os = "macos")))]
     {
-        "Added to your NSS browser store (~/.pki/nssdb) or system CA anchors when available. Firefox users can import cleannet-ca.crt in Settings -> Privacy & Security -> Certificates."
+        "Added to your NSS browser store (~/.pki/nssdb) or system CA anchors when available. Only browsers are filtered inside HTTPS; terminal tools such as curl and git get domain-level blocking. Firefox gets domain-level blocking too, unless you import cleannet-ca.crt in Settings -> Privacy & Security -> Certificates and restart protection."
     }
 }
 
@@ -661,6 +687,9 @@ mod tests {
     use rustls_pki_types::ServerName;
     use std::io::{Read, Write};
 
+    // Windows only: macOS and Linux remove the certificate by name, which would
+    // take a real CleanNet CA out of the developer's own trust store.
+    #[cfg(windows)]
     #[test]
     fn remove_ca_and_key_deletes_the_certificate_files_and_key() {
         let tmp = std::env::temp_dir().join(format!("cleannet-remove-test-{}", std::process::id()));

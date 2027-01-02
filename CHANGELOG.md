@@ -4,6 +4,18 @@ All notable changes to CleanNet are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- Linux: curl, wget, git, pip and other terminal tools no longer fail with a
+  certificate error while HTTPS filtering is on. Only browsers, which trust
+  CleanNet's certificate, are filtered inside HTTPS; other programs still get
+  domain-level blocking.
+- A program that refuses CleanNet's certificate (its own certificate store, or a
+  pinned site) is remembered and no longer decrypted, so it works from its next
+  connection instead of failing every time.
+- Linux: App management and Statistics show the real apps in their categories
+  instead of a single "Unknown".
+
 ## [8.1.3] - 2027-01-02
 
 ### Fixed

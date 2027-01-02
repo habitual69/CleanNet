@@ -805,6 +805,7 @@ pub fn reset_statistics() {
 
 pub fn start(preferred_port: u16, use_system_proxy: bool) -> Result<Status, String> {
     crate::certs::install_tls_provider();
+    forget_cert_refusals();
     let s = state();
     if !s.listening.load(Ordering::SeqCst) {
         let want = if preferred_port == 0 { DEFAULT_PORT } else { preferred_port };
@@ -2089,7 +2090,7 @@ fn handle_client(mut client: TcpStream) -> std::io::Result<()> {
     if let Some(cat) = category {
         if is_connect {
             let (_, up_port) = split_authority(&host_port, 443);
-            if up_port == 443 && host_clean.parse::<std::net::IpAddr>().is_err() && decrypts_host(&host_clean) {
+            if up_port == 443 && host_clean.parse::<std::net::IpAddr>().is_err() && decrypts_host(&host_clean) && trusts_our_ca(&headers, &app, &host_clean) {
                 // Answer the blocked site's requests locally with stand-ins.
                 return handle_blocked_tls(client, host_clean, cat, app);
             }
@@ -2116,6 +2117,7 @@ fn handle_client(mut client: TcpStream) -> std::io::Result<()> {
             && up_port == 443
             && host_clean.parse::<std::net::IpAddr>().is_err()
             && !is_allowlisted(&host_clean)
+            && trusts_our_ca(&headers, &app, &host_clean)
             && crate::certs::is_ca_installed();
         if should_decrypt {
             return handle_https_mitm(
@@ -2393,10 +2395,8 @@ fn handle_https_mitm(
         Ok(c) => c,
         Err(_) => return Ok(()),
     };
-    while down_conn.is_handshaking() {
-        if down_conn.complete_io(&mut client).is_err() {
-            return Ok(());
-        }
+    if !accept_client_tls(&mut down_conn, &mut client, &app, &host_clean) {
+        return Ok(());
     }
 
     let _ = client.set_read_timeout(Some(Duration::from_secs(60)));
@@ -3808,6 +3808,10 @@ fn app_category(name: &str) -> &'static str {
         "chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe",
         "vivaldi.exe", "iexplore.exe", "chromium.exe", "yandex.exe",
         "waterfox.exe", "librewolf.exe", "tor.exe", "browser.exe",
+        // Linux
+        "chrome", "chromium", "chromium-browser", "msedge", "firefox", "firefox-bin",
+        "firefox-esr", "brave", "opera", "vivaldi-bin", "waterfox", "librewolf",
+        "zen", "zen-bin", "floorp", "epiphany", "falkon", "konqueror",
     ];
     const SYSTEM: &[&str] = &[
         "system", "idle", "svchost.exe", "services.exe", "lsass.exe",
@@ -3816,6 +3820,14 @@ fn app_category(name: &str) -> &'static str {
         "dllhost.exe", "taskhostw.exe", "sihost.exe", "ctfmon.exe",
         "backgroundtaskhost.exe", "useroobebroker.exe", "fontdrvhost.exe",
         "dwm.exe", "securityhealthservice.exe", "securityhealthsystray.exe",
+        // Linux
+        "gnome-shell", "gnome-software", "gnome-control-center", "gnome-calendar",
+        "goa-daemon", "gvfsd-http", "gvfsd-dav", "evolution-source-registry",
+        "evolution-calendar-factory", "evolution-addressbook-factory",
+        "update-manager", "update-notifier", "software-properties-gtk", "snap",
+        "snapd", "snap-store", "snapd-desktop-integration", "packagekitd", "fwupdmgr",
+        "flatpak", "plasmashell", "plasma-discover", "kded5", "kded6", "kioworker",
+        "xdg-desktop-portal",
     ];
     if BROWSERS.contains(&name.as_str()) {
         "Browsers"
@@ -3831,9 +3843,25 @@ fn process_name(pid: u32) -> Option<String> {
     win_proc::process_name(pid)
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+fn process_name(pid: u32) -> Option<String> {
+    linux_proc::process_name(pid)
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 fn process_name(_pid: u32) -> Option<String> {
     None
+}
+
+/// Local ports in use and the processes that own them. `_known` are the owners
+/// found last time.
+fn snapshot_ports(_known: &HashMap<u16, u32>) -> HashMap<u16, u32> {
+    #[cfg(windows)]
+    return win_proc::snapshot_ports();
+    #[cfg(target_os = "linux")]
+    return linux_proc::snapshot_ports(state().port.load(Ordering::SeqCst), _known);
+    #[cfg(not(any(windows, target_os = "linux")))]
+    HashMap::new()
 }
 
 fn owner_pid(port: u16) -> Option<u32> {
@@ -3841,10 +3869,7 @@ fn owner_pid(port: u16) -> Option<u32> {
     let now = now_millis();
     let mut cache = lock(&s.owner_cache);
     if now.saturating_sub(cache.at) > 750 {
-        #[cfg(windows)]
-        {
-            cache.ports = win_proc::snapshot_ports();
-        }
+        cache.ports = snapshot_ports(&cache.ports);
         cache.at = now;
     }
     if let Some(pid) = cache.ports.get(&port) {
@@ -3852,11 +3877,8 @@ fn owner_pid(port: u16) -> Option<u32> {
     }
     // A new connection can appear between snapshots. Refresh once on a miss
     // so the first request from a newly started app is still attributed.
-    #[cfg(windows)]
-    {
-        cache.ports = win_proc::snapshot_ports();
-        cache.at = now;
-    }
+    cache.ports = snapshot_ports(&cache.ports);
+    cache.at = now;
     cache.ports.get(&port).copied()
 }
 
@@ -3865,7 +3887,7 @@ fn client_app_name(client: &TcpStream) -> String {
     if port > 0 {
         if let Some(pid) = owner_pid(port) {
             if let Some(name) = process_name(pid) {
-                if !name.eq_ignore_ascii_case("cleannet.exe") {
+                if !name.eq_ignore_ascii_case("cleannet.exe") && name != "cleannet" {
                     return name;
                 }
             }
@@ -4688,10 +4710,8 @@ fn handle_blocked_tls(
         Ok(c) => c,
         Err(_) => return Ok(()),
     };
-    while down_conn.is_handshaking() {
-        if down_conn.complete_io(&mut client).is_err() {
-            return Ok(());
-        }
+    if !accept_client_tls(&mut down_conn, &mut client, &app, &host) {
+        return Ok(());
     }
     let _ = client.set_read_timeout(Some(Duration::from_secs(15)));
     let _ = client.set_write_timeout(Some(Duration::from_secs(15)));
@@ -4841,6 +4861,96 @@ fn api_json(client: &mut TcpStream, code: u16, value: &serde_json::Value) -> std
     client.flush()?;
     let _ = client.shutdown(Shutdown::Both);
     Ok(())
+}
+
+/// Whether the client behind a CONNECT can be expected to accept CleanNet's
+/// certificate. On Linux it goes into the browsers' store, which curl, git, pip,
+/// npm and other tools don't read, so they get a plain tunnel (domain blocking
+/// still applies) instead of a certificate error.
+///
+/// Any other program that refuses the certificate is remembered and left alone
+/// from its next connection on (see `CertRefusals`).
+fn trusts_our_ca(headers: &HashMap<String, String>, app: &str, host: &str) -> bool {
+    (!cfg!(target_os = "linux") || is_browser(headers)) && !lock(cert_refusals()).refuses(app, host)
+}
+
+/// Programs that refused CleanNet's certificate: their own certificate store
+/// doesn't have it (Firefox, sandboxed browsers, many runtimes) or they pin a
+/// site's certificate. Kept until protection restarts or the certificate changes.
+#[derive(Default)]
+struct CertRefusals {
+    /// Apps that have accepted the certificate at least once.
+    accepts: HashSet<String>,
+    /// Apps that never accepted it.
+    apps: HashSet<String>,
+    /// Single sites, for apps that accept it elsewhere.
+    sites: HashSet<(String, String)>,
+}
+
+impl CertRefusals {
+    fn refuses(&self, app: &str, host: &str) -> bool {
+        self.apps.contains(app) || self.sites.contains(&(app.to_string(), host.to_string()))
+    }
+
+    fn record(&mut self, app: &str, host: &str, accepted: bool) {
+        if accepted {
+            if !self.accepts.contains(app) {
+                self.accepts.insert(app.to_string());
+            }
+            self.apps.remove(app);
+        } else if app == "Unknown" || self.accepts.contains(app) {
+            self.sites.insert((app.to_string(), host.to_string()));
+        } else {
+            self.apps.insert(app.to_string());
+        }
+    }
+}
+
+fn cert_refusals() -> &'static Mutex<CertRefusals> {
+    static REFUSALS: OnceLock<Mutex<CertRefusals>> = OnceLock::new();
+    REFUSALS.get_or_init(Default::default)
+}
+
+/// Try every program again (the certificate or the protection state changed).
+pub(crate) fn forget_cert_refusals() {
+    #[allow(unused_mut)]
+    let mut fresh = CertRefusals::default();
+    // Firefox reads only its own store; don't make its first page fail to find
+    // out that the certificate isn't there.
+    #[cfg(target_os = "linux")]
+    if !crate::certs::firefox_has_ca() {
+        fresh.apps.extend(["firefox", "firefox-bin", "firefox-esr"].map(String::from));
+    }
+    *lock(cert_refusals()) = fresh;
+}
+
+/// Finish the TLS handshake with the client and note whether it accepted
+/// CleanNet's certificate. False when the connection is unusable.
+fn accept_client_tls(conn: &mut rustls::ServerConnection, client: &mut TcpStream, app: &str, host: &str) -> bool {
+    while conn.is_handshaking() {
+        if let Err(e) = conn.complete_io(client) {
+            if refused_certificate(&e) {
+                lock(cert_refusals()).record(app, host, false);
+            }
+            return false;
+        }
+    }
+    lock(cert_refusals()).record(app, host, true);
+    true
+}
+
+fn refused_certificate(e: &std::io::Error) -> bool {
+    use rustls::AlertDescription as A;
+    matches!(
+        e.get_ref().and_then(|e| e.downcast_ref::<rustls::Error>()),
+        Some(rustls::Error::AlertReceived(A::UnknownCA | A::BadCertificate | A::CertificateUnknown))
+    )
+}
+
+/// Browsers name themselves in the CONNECT request; tools send their own name
+/// or none.
+fn is_browser(headers: &HashMap<String, String>) -> bool {
+    headers.get("user-agent").is_some_and(|ua| ua.starts_with("Mozilla/"))
 }
 
 fn decrypts_host(host: &str) -> bool {
@@ -5888,6 +5998,71 @@ fn notify_wininet() {
 #[cfg(not(windows))]
 fn notify_wininet() {}
 
+/// Client side of the connections to the proxy in a /proc/net/tcp table, as
+/// (socket inode, client port).
+#[cfg(any(target_os = "linux", test))]
+fn proxy_clients(table: &str, proxy_port: u16) -> Vec<(u64, u16)> {
+    let port = |address: &str| u16::from_str_radix(address.rsplit(':').next()?, 16).ok();
+    table
+        .lines()
+        .skip(1)
+        .filter_map(|line| {
+            let f: Vec<&str> = line.split_whitespace().collect();
+            let (local, remote, inode) = (port(f.get(1)?)?, port(f.get(2)?)?, f.get(9)?.parse().ok()?);
+            (remote == proxy_port && inode != 0).then_some((inode, local))
+        })
+        .collect()
+}
+
+/// Linux connection owners: /proc/net/tcp gives the client socket's inode and
+/// /proc/<pid>/fd the process holding it. Only this user's processes are
+/// readable; the others stay "Unknown".
+#[cfg(target_os = "linux")]
+mod linux_proc {
+    use std::collections::{HashMap, HashSet};
+
+    pub fn snapshot_ports(proxy_port: u16, known: &HashMap<u16, u32>) -> HashMap<u16, u32> {
+        let mut ports = HashMap::new();
+        let mut wanted: HashMap<u64, u16> = ["/proc/net/tcp", "/proc/net/tcp6"]
+            .iter()
+            .filter_map(|table| std::fs::read_to_string(table).ok())
+            .flat_map(|table| super::proxy_clients(&table, proxy_port))
+            .collect();
+        // Recent owners first: usually the browser again, which saves reading
+        // every other process.
+        let recent: HashSet<u32> = known.values().copied().collect();
+        let others = std::fs::read_dir("/proc")
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|e| e.file_name().to_str()?.parse::<u32>().ok())
+            .filter(|pid| !recent.contains(pid));
+        for pid in recent.iter().copied().chain(others) {
+            if wanted.is_empty() {
+                break;
+            }
+            let Ok(fds) = std::fs::read_dir(format!("/proc/{pid}/fd")) else { continue };
+            for fd in fds.flatten() {
+                let Ok(link) = std::fs::read_link(fd.path()) else { continue };
+                let inode = link
+                    .to_str()
+                    .and_then(|l| l.strip_prefix("socket:[")?.strip_suffix(']')?.parse::<u64>().ok());
+                if let Some(port) = inode.and_then(|i| wanted.remove(&i)) {
+                    ports.insert(port, pid);
+                }
+            }
+        }
+        ports
+    }
+
+    pub fn process_name(pid: u32) -> Option<String> {
+        let exe = std::fs::read_link(format!("/proc/{pid}/exe")).ok()?;
+        let name = exe.file_name()?.to_str()?;
+        // An app updated while it runs reads "name (deleted)".
+        Some(name.strip_suffix(" (deleted)").unwrap_or(name).to_string())
+    }
+}
+
 /// Windows TCP owner lookup: maps the client's local port (its side of the
 /// connection to the proxy) to the owning process, then to the executable name.
 #[cfg(windows)]
@@ -6006,6 +6181,78 @@ mod win_proc {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_browsers_count_as_browsers() {
+        let ua = |v: &str| HashMap::from([("user-agent".to_string(), v.to_string())]);
+        assert!(is_browser(&ua("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/158.0.0.0 Safari/537.36")));
+        for tool in ["curl/8.20.0", "Wget/1.25.0", "git/2.55.0", ""] {
+            assert!(!is_browser(&ua(tool)), "{tool}");
+        }
+        assert!(!is_browser(&HashMap::new()));
+    }
+
+    #[test]
+    fn apps_that_refuse_the_certificate_are_left_alone() {
+        let mut r = CertRefusals::default();
+        r.record("firefox", "example.com", false);
+        assert!(r.refuses("firefox", "other.com"), "never accepted it: skip the app");
+        assert!(!r.refuses("chrome", "example.com"));
+        r.record("chrome", "example.com", true);
+        r.record("chrome", "pinned.com", false);
+        assert!(r.refuses("chrome", "pinned.com"));
+        assert!(!r.refuses("chrome", "example.com"), "one pinned site doesn't stop filtering");
+        r.record("Unknown", "a.com", false);
+        assert!(!r.refuses("Unknown", "b.com"), "unknown apps are not one app");
+        r.record("firefox", "example.com", true);
+        assert!(!r.refuses("firefox", "example.com"), "certificate imported since");
+    }
+
+    #[test]
+    fn a_refused_certificate_is_recognised_from_the_handshake() {
+        let refuse = |roots: rustls::RootCertStore| {
+            crate::certs::install_tls_provider();
+            let key = rcgen::KeyPair::generate().unwrap();
+            let cert = rcgen::CertificateParams::new(vec!["example.com".to_string()]).unwrap().self_signed(&key).unwrap();
+            let key = rustls_pki_types::PrivateKeyDer::Pkcs8(key.serialize_der().into());
+            let server = rustls::ServerConfig::builder().with_no_client_auth().with_single_cert(vec![cert.der().clone()], key).unwrap();
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let address = listener.local_addr().unwrap();
+            let client = std::thread::spawn(move || {
+                let cfg = rustls::ClientConfig::builder().with_root_certificates(roots).with_no_client_auth();
+                let mut conn = rustls::ClientConnection::new(Arc::new(cfg), "example.com".try_into().unwrap()).unwrap();
+                let mut tcp = TcpStream::connect(address).unwrap();
+                while conn.is_handshaking() {
+                    if conn.complete_io(&mut tcp).is_err() {
+                        break;
+                    }
+                }
+            });
+            let (mut tcp, _) = listener.accept().unwrap();
+            let mut conn = rustls::ServerConnection::new(Arc::new(server)).unwrap();
+            let mut result = Ok((0, 0));
+            while conn.is_handshaking() && result.is_ok() {
+                result = conn.complete_io(&mut tcp);
+            }
+            client.join().unwrap();
+            result.unwrap_err()
+        };
+        assert!(refused_certificate(&refuse(rustls::RootCertStore::empty())));
+        assert!(!refused_certificate(&std::io::Error::from(std::io::ErrorKind::ConnectionReset)));
+    }
+
+    #[test]
+    fn proxy_clients_are_read_from_proc_net_tcp() {
+        // The proxy on 49037 (BF8D): its listener, its own side of a
+        // connection, the client's side (port 40000) and an unrelated socket.
+        let table = "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n\
+   0: 0100007F:BF8D 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 967320 1 0000000000000000 100 0 0 10 0\n\
+   1: 0100007F:BF8D 0100007F:9C40 01 00000000:00000000 00:00000000 00000000  1000        0 967321 1 0000000000000000 20 4 30 10 -1\n\
+   2: 0100007F:9C40 0100007F:BF8D 01 00000000:00000000 00:00000000 00000000  1000        0 967322 1 0000000000000000 20 4 30 10 -1\n\
+   3: 0100007F:9C41 0100007F:BF8D 06 00000000:00000000 03:00000000 00000000     0        0 0 3 0000000000000000\n\
+   4: 0501A8C0:9C42 08080808:01BB 01 00000000:00000000 00:00000000 00000000  1000        0 967323 1 0000000000000000 20 4 30 10 -1\n";
+        assert_eq!(proxy_clients(table, 49037), vec![(967322, 40000)]);
+    }
 
     #[test]
     fn normalize_domain_accepts_hosts() {
@@ -6587,5 +6834,8 @@ mod tests {
         assert_eq!(app_category("explorer.exe"), "System apps");
         assert_eq!(app_category("node.exe"), "Other");
         assert_eq!(app_category("Unknown"), "Other");
+        assert_eq!(app_category("chrome"), "Browsers");
+        assert_eq!(app_category("gnome-shell"), "System apps");
+        assert_eq!(app_category("curl"), "Other");
     }
 }

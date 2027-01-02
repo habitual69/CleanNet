@@ -32,7 +32,7 @@ and privacy options. Nothing is sent to a cloud service.
 | **DNS protection** | Sites resolve through the DNS server you pick (AdGuard, Cloudflare, Google, OpenDNS, Quad9 or your own) over DNS-over-HTTPS, DNS-over-TLS or plain DNS, with DNS filters and DNS rules. |
 | **Parental control** | Adult and gambling lists, 43 services (TikTok, YouTube, Roblox, ...), content categories, recreation time, Safe search, YouTube Restricted Mode, bypass blocking and a password. |
 | **Browsing security** | Phishing and malware URL lists, with a clear block page that says why a site was stopped. |
-| **Statistics** | Live traffic, top blocked domains and per-app counters (per-app attribution on Windows). |
+| **Statistics** | Live traffic, top blocked domains and per-app counters (per-app attribution on Windows and Linux). |
 | **Extensions** | Userscripts and userstyles run on filtered pages; the **CleanNet Shield** browser extension for Chrome, Edge and Firefox adds blocking, an element picker and per-site pause. |
 
 It is a native app (Rust and [egui](https://github.com/emilk/egui)): no WebView, no
@@ -206,7 +206,7 @@ icons/              app icons
 - No kernel driver: apps that ignore the system proxy are not filtered.
 - Without the certificate, HTTPS is filtered by domain only. Apps that pin
   certificates can't be filtered inside HTTPS.
-- Per-app statistics are Windows-only; macOS and Linux group traffic as Unknown.
+- Per-app statistics work on Windows and Linux; macOS groups traffic as Unknown.
 - The app is developed and tested mostly on Windows; macOS and Linux builds come
   from the same code but get less testing.
 

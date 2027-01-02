@@ -17,7 +17,13 @@ use eframe::egui::{self, epaint::RectShape, pos2, vec2, Color32, Id, Pos2, Rect,
 
 const CATEGORIES: [&str; 3] = ["Browsers", "Other", "System apps"];
 const ACCENT_PRESETS: [(&str, &str); 5] = [("Mint", "#3ddc97"), ("Blue", "#4c8dff"), ("Violet", "#a78bfa"), ("Orange", "#ff9f43"), ("Rose", "#ff6b9d")];
-const PLATFORM: &str = "Windows";
+const PLATFORM: &str = if cfg!(target_os = "linux") {
+    "Linux"
+} else if cfg!(target_os = "macos") {
+    "macOS"
+} else {
+    "Windows"
+};
 
 // ---------------------------------------------------------------------------
 // Small shared pieces
@@ -526,7 +532,7 @@ pub fn stats_app(app: &mut App, page: &mut Page) {
     hint(
         page,
         18.0,
-        "Per-app counters are attributed from the Windows TCP owner table for connections to the local proxy. HTTPS domains are counted at CONNECT; request paths inside HTTPS are not visible.",
+        "Per-app counters come from looking up which program owns each connection to the local proxy. HTTPS domains are counted at CONNECT; request paths inside HTTPS are not visible.",
     );
 }
 
@@ -552,7 +558,7 @@ pub fn apps(app: &mut App, page: &mut Page) {
     text_at(page.ui, lr.min, lt);
     hline(page.ui, lr.left(), lr.right(), lr.top() + 18.0, p.accent_text);
     if lresp.clicked() {
-        app.toast(&ctx, "The proxy maps each connection's owning process through the Windows TCP owner table. Apps that ignore the Windows system proxy do not appear.");
+        app.toast(&ctx, "CleanNet looks up which program owns each connection to its local proxy. Apps that ignore the system proxy do not appear.");
     }
 
     // .search-box
