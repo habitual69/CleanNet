@@ -23,8 +23,14 @@ time = { version = "0.3", default-features = false, features = ["std", "local-of
 # Desktop front end (src/main.rs + src/ui)
 eframe = "0.31.1"
 egui_extras = { version = "0.31.1", default-features = false, features = ["svg", "image"] }
-tray-icon = "0.27"
+tray-icon = { version = "0.27", default-features = false }
 raw-window-handle = "0.6"
+
+# Linux: the tray speaks StatusNotifierItem over D-Bus (ksni) instead of loading
+# GTK 3 and libappindicator, which need a GTK main loop and break the AppImage.
+[target.'cfg(target_os = "linux")'.dependencies]
+tray-icon = { version = "0.27", default-features = false, features = ["ksni"] }
+winit = { version = "0.30", default-features = false, features = ["x11"] }
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56"
@@ -56,6 +62,10 @@ icons = [
 ]
 # Settings > Support > Documents opens these from beside the executable.
 resources = ["extension", "README.md", "CHANGELOG.md", "LICENSE", "THIRD_PARTY_NOTICES.md", "SECURITY.md"]
+
+[package.metadata.packager.deb]
+# Loaded at run time (winit, glutin), so nothing else records them.
+depends = ["libc6", "libegl1", "libgl1", "libx11-6", "libx11-xcb1", "libxcursor1", "libxi6", "libxkbcommon0", "libxkbcommon-x11-0"]
 
 [package.metadata.packager.nsis]
 # The uninstaller removes CleanNet's root certificate and private key; see

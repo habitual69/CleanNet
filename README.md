@@ -159,8 +159,7 @@ cargo build --release
 **Linux** (Debian/Ubuntu packages shown):
 
 ```bash
-sudo apt-get install libgtk-3-dev libxdo-dev libayatana-appindicator3-dev \
-  libxkbcommon-dev libgl1-mesa-dev xdg-utils
+sudo apt-get install libxkbcommon-dev libgl1-mesa-dev xdg-utils
 cargo build --release
 ./scripts/build-linux.sh               # .deb and AppImage
 ```

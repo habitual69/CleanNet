@@ -4,6 +4,16 @@ All notable changes to CleanNet are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- Linux: CleanNet starts again. The `.deb` stopped with "GTK has not been
+  initialized", and the AppImage with "NoGlutinConfigs" on newer systems such as
+  Ubuntu 26.10. The tray icon no longer uses GTK or libappindicator, and the
+  AppImage no longer carries its own copies of the system's graphics libraries.
+- Linux: closing the window sends CleanNet to the tray, **Open CleanNet** brings
+  it back, and starting it a second time shows the running window.
+- Linux: the `.deb` now lists the libraries it needs.
+
 ## [8.1.2] - 2026-12-23
 
 ### Added

@@ -1,4 +1,4 @@
-//! Win32 window helpers: show/hide from the tray, single instance, and the
+//! Window helpers: show/hide from the tray, single instance, and (Windows) the
 //! rounded corners and hairline border of the Tauri window.
 
 use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
@@ -6,6 +6,30 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 static HWND: AtomicIsize = AtomicIsize::new(0);
 /// The window is in the notification area (cloaked, see `hide_window`).
 static HIDDEN: AtomicBool = AtomicBool::new(false);
+
+/// The running window, for `show_window` calls from the tray's own thread.
+#[cfg(target_os = "linux")]
+static CTX: std::sync::OnceLock<eframe::egui::Context> = std::sync::OnceLock::new();
+/// Held for the app's lifetime; a second launch connects to it.
+#[cfg(target_os = "linux")]
+static INSTANCE: std::sync::Mutex<Option<std::os::unix::net::UnixListener>> = std::sync::Mutex::new(None);
+
+/// Run through X11 (XWayland in a Wayland session) whenever it is there:
+/// Wayland has no way for an app to hide its window and bring it back, which
+/// closing to the tray needs.
+#[cfg(target_os = "linux")]
+pub fn uses_x11() -> bool {
+    std::env::var_os("DISPLAY").is_some_and(|d| !d.is_empty())
+}
+
+/// This user's single-instance socket. An abstract name leaves no file behind.
+#[cfg(target_os = "linux")]
+fn instance_addr() -> std::io::Result<std::os::unix::net::SocketAddr> {
+    use std::os::linux::net::SocketAddrExt;
+    use std::os::unix::fs::MetadataExt;
+    let uid = std::fs::metadata("/proc/self")?.uid();
+    std::os::unix::net::SocketAddr::from_abstract_name(format!("com.cleannet.desktop.{uid}"))
+}
 
 #[cfg(windows)]
 mod ffi {
@@ -84,6 +108,14 @@ pub fn show_window() {
         ffi::SetForegroundWindow(h);
         ffi::InvalidateRect(h, std::ptr::null(), 0);
     }
+    #[cfg(target_os = "linux")]
+    if let Some(ctx) = CTX.get() {
+        use eframe::egui::ViewportCommand;
+        HIDDEN.store(false, Ordering::SeqCst);
+        ctx.send_viewport_cmd(ViewportCommand::Visible(true));
+        ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
+        ctx.send_viewport_cmd(ViewportCommand::Focus);
+    }
 }
 
 /// Send the window to the notification area.
@@ -107,6 +139,16 @@ pub fn hide_window() {
         ffi::SetWindowLongPtrW(h, GWL_EXSTYLE, (ex | WS_EX_TOOLWINDOW) & !WS_EX_APPWINDOW);
         ffi::ShowWindow(h, 8); // SW_SHOWNA: visible to Windows, still cloaked
         ffi::InvalidateRect(h, std::ptr::null(), 0);
+    }
+    #[cfg(target_os = "linux")]
+    if let Some(ctx) = CTX.get() {
+        use eframe::egui::ViewportCommand;
+        if uses_x11() {
+            HIDDEN.store(true, Ordering::SeqCst);
+            ctx.send_viewport_cmd(ViewportCommand::Visible(false));
+        } else {
+            ctx.send_viewport_cmd(ViewportCommand::Minimized(true));
+        }
     }
 }
 
@@ -141,7 +183,7 @@ pub fn apply_frame_style(dark: bool) {
 
 const SHOW_EVENT: &str = "Local\\CleanNet.Desktop.Show";
 
-/// Hold a named mutex for the app's lifetime. Returns false (after asking the
+/// Hold a named mutex (Linux: a socket) for the app's lifetime. Returns false (after asking the
 /// running instance to show its window) when CleanNet is already open.
 pub fn single_instance() -> bool {
     #[cfg(windows)]
@@ -158,6 +200,18 @@ pub fn single_instance() -> bool {
                 ffi::CloseHandle(ev);
             }
             return false;
+        }
+    }
+    #[cfg(target_os = "linux")]
+    if let Ok(addr) = instance_addr() {
+        use std::os::unix::net::{UnixListener, UnixStream};
+        match UnixListener::bind_addr(&addr) {
+            Ok(listener) => *INSTANCE.lock().unwrap() = Some(listener),
+            Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
+                let _ = UnixStream::connect_addr(&addr);
+                return false;
+            }
+            Err(_) => {}
         }
     }
     true
@@ -177,7 +231,14 @@ pub fn already_running() -> bool {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+pub fn already_running() -> bool {
+    instance_addr()
+        .and_then(|addr| std::os::unix::net::UnixListener::bind_addr(&addr))
+        .is_err_and(|e| e.kind() == std::io::ErrorKind::AddrInUse)
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 pub fn already_running() -> bool {
     false
 }
@@ -219,6 +280,19 @@ pub fn listen_for_show(ctx: eframe::egui::Context) {
             })
             .ok();
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    {
+        let _ = CTX.set(ctx);
+        let Some(listener) = INSTANCE.lock().unwrap().take() else { return };
+        std::thread::Builder::new()
+            .name("cleannet-show".into())
+            .spawn(move || {
+                for _ in listener.incoming().flatten() {
+                    show_window();
+                }
+            })
+            .ok();
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
     let _ = ctx;
 }

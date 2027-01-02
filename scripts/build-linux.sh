@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build CleanNet on Linux. Produces .deb and AppImage bundles under
-# target/release/bundle/. Install the GTK/tray system dependencies first; see
+# target/release/bundle/. Install the system dependencies first; see
 # "Build from source" in README.md.
 set -euo pipefail
 cd "$(dirname "$0")/.."

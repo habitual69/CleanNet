@@ -36,8 +36,7 @@ You need Rust stable (the version is pinned in `rust-toolchain.toml`) and:
 
 - **Windows:** Visual Studio Build Tools with the C++ workload.
 - **macOS:** Xcode Command Line Tools.
-- **Linux:** `libgtk-3-dev libxdo-dev libayatana-appindicator3-dev libxkbcommon-dev
-  libgl1-mesa-dev xdg-utils`.
+- **Linux:** `libxkbcommon-dev libgl1-mesa-dev xdg-utils`.
 
 ```bash
 cargo build                        # debug build: target/debug/cleannet

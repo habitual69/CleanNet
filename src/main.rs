@@ -159,7 +159,8 @@ fn main() -> eframe::Result<()> {
     if let Some((rgba, w, h)) = cleannet::system::tray_icon_rgba(true) {
         viewport = viewport.with_icon(egui::IconData { rgba, width: w, height: h });
     }
-    let options = eframe::NativeOptions {
+    #[allow(unused_mut)]
+    let mut options = eframe::NativeOptions {
         viewport,
         centered: true,
         // OpenGL without vsync: drivers busy-wait for vsync in SwapBuffers on
@@ -168,6 +169,13 @@ fn main() -> eframe::Result<()> {
         vsync: false,
         ..Default::default()
     };
+    #[cfg(target_os = "linux")]
+    if win::uses_x11() {
+        options.event_loop_builder = Some(Box::new(|builder| {
+            use winit::platform::x11::EventLoopBuilderExtX11;
+            builder.with_x11();
+        }));
+    }
     let result = eframe::run_native(win::TITLE, options, Box::new(move |cc| Ok(Box::new(App::new(cc, launch)))));
     cleannet::blocker::shutdown();
     result
